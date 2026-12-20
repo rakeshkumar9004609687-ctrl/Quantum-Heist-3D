@@ -1,0 +1,3597 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="pillowfort:mobile-ready">
+  <title>QUANTUM HEIST 3D</title>
+  <script src="https://www.youtube.com/game_api/v1"></script>
+  <style>
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'ChakraPetch';
+      src: url('assets/fonts/ChakraPetch-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'SpaceMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #040812;
+      color: #e6f6ff;
+      font-family: 'ChakraPetch', sans-serif;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    #game-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Fullscreen VFX Overlays */
+    #vfx-rewind {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, rgba(34, 211, 238, 0.22) 0%, rgba(139, 92, 246, 0.48) 70%, rgba(4, 8, 18, 0.85) 100%);
+      transition: opacity 0.12s ease-out;
+      z-index: 15;
+    }
+    #vfx-alarm {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, rgba(255, 38, 66, 0.05) 35%, rgba(255, 24, 58, 0.58) 100%);
+      transition: opacity 0.1s ease-out;
+      z-index: 16;
+    }
+    #vfx-heartbeat {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, rgba(244, 63, 94, 0.0) 52%, rgba(225, 29, 72, 0.42) 100%);
+      z-index: 14;
+    }
+
+    /* Blueprint HUD Layer */
+    #hud-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 20;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 12px;
+      width: 100%;
+    }
+
+    .bp-panel {
+      background: linear-gradient(135deg, rgba(6, 15, 30, 0.84), rgba(10, 24, 44, 0.76));
+      border: 1px solid rgba(34, 211, 238, 0.42);
+      box-shadow: 0 0 18px rgba(6, 182, 212, 0.16), inset 0 0 12px rgba(34, 211, 238, 0.08);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+    }
+
+    .hud-left {
+      justify-self: start;
+      padding: 9px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      max-width: 280px;
+    }
+
+    .hud-level-tag {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      color: #38bdf8;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .hud-level-name {
+      font-size: 16px;
+      font-weight: 700;
+      color: #f0f9ff;
+      letter-spacing: 0.04em;
+      line-height: 1.15;
+    }
+
+    .hud-objectives {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .obj-pill {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2px 8px;
+      border-radius: 2px;
+      background: rgba(15, 23, 42, 0.8);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .obj-pill.done {
+      border-color: rgba(52, 211, 153, 0.75);
+      color: #6ee7b7;
+      background: rgba(6, 78, 59, 0.55);
+    }
+
+    /* Center Timer */
+    .hud-center {
+      justify-self: center;
+      padding: 8px 20px 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 176px;
+    }
+
+    .timer-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+
+    .loop-badge {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: #a78bfa;
+      text-transform: uppercase;
+    }
+
+    #hud-timer {
+      font-family: 'SpaceMono', monospace;
+      font-size: 28px;
+      font-weight: 700;
+      color: #22d3ee;
+      text-shadow: 0 0 14px rgba(34, 211, 238, 0.65);
+      line-height: 1;
+    }
+    #hud-timer.urgent {
+      color: #fb7185;
+      text-shadow: 0 0 16px rgba(244, 63, 94, 0.8);
+    }
+
+    .timer-bar-bg {
+      width: 100%;
+      height: 5px;
+      background: rgba(30, 41, 59, 0.85);
+      margin-top: 6px;
+      overflow: hidden;
+      border-radius: 1px;
+    }
+    #hud-timer-bar {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #22d3ee, #818cf8);
+      transition: width 0.06s linear;
+    }
+
+    .ghost-roster {
+      display: flex;
+      gap: 6px;
+      margin-top: 6px;
+      align-items: center;
+    }
+    .ghost-chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 2px;
+      border: 1px solid currentColor;
+      background: rgba(4, 10, 22, 0.72);
+      letter-spacing: 0.04em;
+    }
+
+    /* Top Right Controls */
+    .hud-right {
+      justify-self: end;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      align-items: center;
+      pointer-events: auto;
+    }
+
+    .bp-btn {
+      pointer-events: auto;
+      font-family: 'ChakraPetch', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: #e0f2fe;
+      background: linear-gradient(180deg, rgba(12, 28, 52, 0.9), rgba(7, 17, 34, 0.92));
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      padding: 9px 14px;
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+      clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 8px 100%, 0 calc(100% - 8px));
+      white-space: nowrap;
+    }
+    .bp-btn:hover {
+      border-color: #22d3ee;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.4);
+      transform: translateY(-1px);
+    }
+    .bp-btn:active {
+      transform: scale(0.96);
+    }
+    .bp-btn.primary {
+      background: linear-gradient(135deg, rgba(6, 182, 212, 0.92), rgba(59, 130, 246, 0.92));
+      border-color: #a5f3fc;
+      color: #02111f;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.45);
+    }
+    .bp-btn.primary:hover {
+      box-shadow: 0 0 28px rgba(34, 211, 238, 0.72);
+    }
+    .bp-btn.accent {
+      border-color: rgba(167, 139, 250, 0.7);
+      color: #ede9fe;
+    }
+    .bp-btn.warn {
+      border-color: rgba(251, 113, 133, 0.65);
+      color: #ffe4e6;
+    }
+    .bp-btn.active-toggle {
+      background: rgba(34, 211, 238, 0.25);
+      border-color: #22d3ee;
+      color: #ffffff;
+    }
+    .bp-btn.ultra-toggle {
+      background: linear-gradient(135deg, rgba(14, 116, 144, 0.45), rgba(79, 70, 229, 0.42));
+      border-color: #67e8f9;
+      color: #f0f9ff;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.32);
+    }
+    .bp-btn.danger-high {
+      border-color: #fb7185;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.55);
+      color: #ffe4e6;
+    }
+    .bp-btn.holo {
+      border-color: rgba(56, 232, 255, 0.85);
+      background: linear-gradient(135deg, rgba(8, 52, 78, 0.92), rgba(59, 28, 108, 0.88));
+      color: #a5f3fc;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.28);
+    }
+    .bp-btn.holo:hover {
+      border-color: #67e8f9;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.55);
+    }
+    .bp-btn.holo.cooldown {
+      border-color: rgba(167, 139, 250, 0.55);
+      color: #c4b5fd;
+      opacity: 0.78;
+    }
+    .bp-btn.holo.depleted {
+      border-color: rgba(100, 116, 139, 0.45);
+      color: #64748b;
+      opacity: 0.52;
+      box-shadow: none;
+    }
+
+    /* Center Status Toast */
+    #hud-toast {
+      position: fixed;
+      top: 108px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      padding: 8px 18px;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #f0f9ff;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      z-index: 25;
+      text-align: center;
+      white-space: nowrap;
+    }
+    #hud-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+    #hud-toast.alert {
+      border-color: rgba(244, 63, 94, 0.85);
+      color: #fecdd3;
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.45);
+    }
+    #hud-toast.success {
+      border-color: rgba(52, 211, 153, 0.85);
+      color: #a7f3d0;
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+    }
+
+    /* Bottom Action Bar */
+    .hud-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      width: 100%;
+      gap: 12px;
+    }
+
+    .controls-hint {
+      padding: 7px 12px;
+      font-size: 12px;
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+      line-height: 1.35;
+    }
+    .controls-hint b {
+      color: #38bdf8;
+    }
+
+    .action-cluster {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      pointer-events: auto;
+    }
+    .action-cluster .bp-btn {
+      padding: 8px 11px;
+      font-size: 12px;
+    }
+
+    /* Floating Holographic Virtual Thumbstick */
+    #joystick-base {
+      position: fixed;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      border: 2px solid rgba(34, 211, 238, 0.55);
+      background: radial-gradient(circle, rgba(34, 211, 238, 0.12) 0%, rgba(6, 15, 30, 0.45) 100%);
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.25);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      opacity: 0;
+      transition: opacity 0.12s ease;
+      z-index: 22;
+    }
+    #joystick-base.visible {
+      opacity: 1;
+    }
+    #joystick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #a5f3fc, #06b6d4 70%);
+      border: 2px solid #e0f2fe;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.8);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Fullscreen Overlays (Title / Level Complete / Levels) */
+    .overlay-screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 30;
+      pointer-events: auto;
+      background: radial-gradient(circle at 50% 42%, rgba(4, 12, 26, 0.25) 0%, rgba(3, 7, 16, 0.78) 100%);
+      transition: opacity 0.25s ease;
+    }
+    .overlay-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .title-frame {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      max-width: 780px;
+      max-height: calc(100dvh - 28px);
+      width: 100%;
+      padding: 18px 22px 16px;
+      background: linear-gradient(135deg, rgba(6, 15, 30, 0.78), rgba(10, 24, 44, 0.72));
+      overflow-y: auto;
+    }
+
+    .title-eyebrow {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.24em;
+      color: #22d3ee;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: clamp(28px, 4.8vw, 46px);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      line-height: 1.05;
+      color: #f8fafc;
+      text-shadow: 0 0 24px rgba(34, 211, 238, 0.65), 0 4px 12px rgba(0, 0, 0, 0.85);
+    }
+    .game-title span {
+      color: #22d3ee;
+    }
+
+    .title-sub {
+      margin: 6px 0 12px;
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.4;
+      max-width: 580px;
+    }
+
+    .title-cta-row {
+      display: flex;
+      gap: 9px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .title-cta-row .bp-btn {
+      font-size: 12.5px;
+      padding: 9px 13px;
+    }
+
+    /* Sector Tabs for 55 Floors */
+    .sector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+
+    .sector-tab {
+      pointer-events: auto;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 6px 11px;
+      background: rgba(8, 19, 38, 0.82);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #94a3b8;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s, background 0.15s, box-shadow 0.15s;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+    }
+    .sector-tab:hover {
+      color: #e0f2fe;
+      border-color: rgba(56, 189, 248, 0.72);
+    }
+    .sector-tab.active {
+      color: #f8fafc;
+      background: rgba(14, 42, 72, 0.94);
+      border-color: var(--tab-accent, #22d3ee);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.32);
+    }
+
+    .sector-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #94a3b8;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      padding: 0 2px;
+    }
+    .sector-header b {
+      color: #22d3ee;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 7px;
+      width: 100%;
+      max-height: 224px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .level-card {
+      pointer-events: auto;
+      background: rgba(8, 19, 38, 0.84);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      padding: 7px 8px;
+      cursor: pointer;
+      text-align: left;
+      color: #e2e8f0;
+      font-family: 'ChakraPetch', sans-serif;
+      transition: border-color 0.15s, transform 0.1s, background 0.15s;
+    }
+    .level-card:hover {
+      border-color: #22d3ee;
+      background: rgba(14, 34, 62, 0.94);
+      transform: translateY(-1px);
+    }
+    .level-card.selected {
+      border-color: #22d3ee;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.4);
+      background: rgba(12, 42, 68, 0.95);
+    }
+    .level-card.cleared {
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+    .level-card-num {
+      display: flex;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #38bdf8;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    .level-card-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      margin-top: 2px;
+      line-height: 1.18;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+    .level-card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 4px;
+      gap: 4px;
+    }
+    .level-card-best {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #a78bfa;
+    }
+    .level-card.cleared .level-card-best {
+      color: #6ee7b7;
+    }
+    .threat-pips {
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: #fb7185;
+    }
+
+    .record-strip {
+      display: flex;
+      gap: 18px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-top: 10px;
+      font-size: 11px;
+      color: #94a3b8;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .record-strip b {
+      font-family: 'SpaceMono', monospace;
+      color: #6ee7b7;
+    }
+
+    /* Rank Badges */
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 18px;
+      padding: 0 5px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 2px;
+      border: 1px solid currentColor;
+      background: rgba(4, 10, 22, 0.85);
+      line-height: 1;
+    }
+    .rank-S { color: #fbbf24; box-shadow: 0 0 8px rgba(251, 191, 36, 0.4); }
+    .rank-A { color: #22d3ee; box-shadow: 0 0 8px rgba(34, 211, 238, 0.35); }
+    .rank-B { color: #a78bfa; }
+    .rank-none { color: #475569; border-color: rgba(71, 85, 105, 0.45); }
+
+    /* Victory Stats */
+    .victory-stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      width: 100%;
+      margin: 14px 0 14px;
+    }
+    .stat-box {
+      background: rgba(6, 16, 32, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 10px 8px;
+      text-align: center;
+    }
+    .stat-label {
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+    }
+    .stat-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 20px;
+      color: #22d3ee;
+      margin-top: 4px;
+    }
+    .new-best-banner {
+      display: inline-block;
+      margin-bottom: 10px;
+      padding: 3px 12px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(251, 191, 36, 0.72);
+      text-transform: uppercase;
+    }
+    .new-best-banner.hidden {
+      display: none;
+    }
+
+    /* Heist Records Modal */
+    .records-frame {
+      max-width: 820px;
+      width: 100%;
+      max-height: calc(100dvh - 32px);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 22px 16px;
+      background: linear-gradient(135deg, rgba(5, 13, 28, 0.92), rgba(10, 24, 44, 0.9));
+      overflow: hidden;
+    }
+    .records-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .records-summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .records-list {
+      flex: 1;
+      min-height: 160px;
+      max-height: 330px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding-right: 4px;
+    }
+    .record-row {
+      display: grid;
+      grid-template-columns: 78px minmax(0, 1fr) 62px 92px 76px;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: rgba(8, 19, 38, 0.86);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: #e2e8f0;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: border-color 0.14s, background 0.14s;
+      font-family: 'ChakraPetch', sans-serif;
+    }
+    .record-row:hover {
+      border-color: #22d3ee;
+      background: rgba(14, 34, 62, 0.95);
+    }
+    .record-row.cleared {
+      border-color: rgba(52, 211, 153, 0.42);
+    }
+    .record-row-code {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+    .record-row-name {
+      font-weight: 700;
+      color: #f8fafc;
+      white-space: normal;
+      overflow-wrap: break-word;
+    }
+    .record-row-mono {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      text-align: right;
+      color: #cbd5e1;
+    }
+    .record-row.cleared .record-row-mono {
+      color: #6ee7b7;
+    }
+
+    .bp-btn.endless {
+      border-color: rgba(52, 211, 153, 0.85);
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.92), rgba(14, 116, 144, 0.88));
+      color: #d1fae5;
+      box-shadow: 0 0 18px rgba(16, 185, 129, 0.32);
+    }
+    .bp-btn.endless:hover {
+      border-color: #6ee7b7;
+      box-shadow: 0 0 24px rgba(52, 211, 153, 0.62);
+    }
+    .bp-btn.vault-heist {
+      border-color: rgba(251, 146, 60, 0.88);
+      background: linear-gradient(135deg, rgba(124, 45, 18, 0.92), rgba(131, 24, 67, 0.88));
+      color: #ffedd5;
+      box-shadow: 0 0 18px rgba(251, 146, 60, 0.34);
+    }
+    .bp-btn.vault-heist:hover {
+      border-color: #fdba74;
+      box-shadow: 0 0 24px rgba(251, 146, 60, 0.65);
+    }
+    .bp-btn.gadget-clone-decoy {
+      border-color: rgba(244, 114, 182, 0.8);
+      background: linear-gradient(135deg, rgba(80, 7, 36, 0.9), rgba(49, 16, 66, 0.88));
+      color: #fbcfe8;
+    }
+    .bp-btn.gadget-tripwire {
+      border-color: rgba(251, 146, 60, 0.82);
+      background: linear-gradient(135deg, rgba(67, 20, 7, 0.9), rgba(88, 28, 135, 0.82));
+      color: #fed7aa;
+    }
+    .bp-btn.gold {
+      border-color: rgba(251, 191, 36, 0.78);
+      background: linear-gradient(135deg, rgba(66, 42, 10, 0.9), rgba(30, 27, 75, 0.88));
+      color: #fde68a;
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.24);
+    }
+    .bp-btn.gold:hover {
+      border-color: #fde68a;
+      box-shadow: 0 0 22px rgba(251, 191, 36, 0.5);
+    }
+
+    /* Master Thief Loadout / Customization Modal */
+    .customize-frame {
+      max-width: 840px;
+      width: 100%;
+      max-height: calc(100dvh - 32px);
+      display: flex;
+      flex-direction: column;
+      padding: 18px 22px 16px;
+      background: linear-gradient(135deg, rgba(5, 13, 28, 0.94), rgba(10, 24, 44, 0.92));
+      overflow: hidden;
+    }
+    .customize-body {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding-right: 4px;
+    }
+    .customize-section-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #38bdf8;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .cosmetic-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .cosmetic-card {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      padding: 10px 11px;
+      background: rgba(8, 19, 38, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #e2e8f0;
+      text-align: left;
+      cursor: pointer;
+      font-family: 'ChakraPetch', sans-serif;
+      transition: border-color 0.15s, background 0.15s, transform 0.1s, box-shadow 0.15s;
+    }
+    .cosmetic-card:hover:not(.locked) {
+      border-color: #22d3ee;
+      background: rgba(14, 34, 62, 0.95);
+      transform: translateY(-1px);
+    }
+    .cosmetic-card.equipped {
+      border-color: #fbbf24;
+      background: rgba(24, 36, 58, 0.96);
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.34);
+    }
+    .cosmetic-card.locked {
+      opacity: 0.56;
+      cursor: not-allowed;
+      border-color: rgba(100, 116, 139, 0.32);
+    }
+    .cosmetic-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+    }
+    .cosmetic-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .swatch-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 255, 255, 0.45);
+      display: inline-block;
+    }
+    .cosmetic-status {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 2px 6px;
+      border-radius: 2px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #94a3b8;
+    }
+    .cosmetic-card.equipped .cosmetic-status {
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.8);
+      background: rgba(245, 158, 11, 0.22);
+    }
+    .cosmetic-card:not(.locked):not(.equipped) .cosmetic-status {
+      color: #6ee7b7;
+      border-color: rgba(52, 211, 153, 0.55);
+    }
+    .cosmetic-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+    }
+    .cosmetic-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      line-height: 1.3;
+    }
+    .srank-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      padding: 4px 10px;
+    }
+
+    /* Ghost Playback Editor Overlay (keeps 3D canvas visible & interactive for waypoint dragging) */
+    #ghost-editor-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 26;
+    }
+    #ghost-editor-overlay.hidden {
+      display: none;
+    }
+    .ge-top-bar {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 1080px;
+      padding: 7px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .ge-title-block {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .ge-eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: #22d3ee;
+      text-transform: uppercase;
+    }
+    .ge-subtitle {
+      font-size: 12px;
+      color: #cbd5e1;
+      letter-spacing: 0.04em;
+    }
+    .ge-ghost-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .ge-ghost-tab {
+      pointer-events: auto;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      background: rgba(6, 16, 32, 0.88);
+      border: 1px solid currentColor;
+      opacity: 0.62;
+      cursor: pointer;
+      transition: opacity 0.14s, transform 0.1s, box-shadow 0.14s;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+    }
+    .ge-ghost-tab:hover {
+      opacity: 0.92;
+    }
+    .ge-ghost-tab.active {
+      opacity: 1;
+      background: rgba(14, 34, 62, 0.95);
+      box-shadow: 0 0 12px currentColor;
+    }
+    .ge-dock {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 1080px;
+      padding: 9px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .ge-timeline-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .ge-scrubber-wrap {
+      position: relative;
+      flex: 1;
+      height: 28px;
+      display: flex;
+      align-items: center;
+    }
+    .ge-markers {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 0;
+      bottom: 0;
+      pointer-events: none;
+    }
+    .ge-marker-tick {
+      position: absolute;
+      top: 2px;
+      width: 4px;
+      height: 10px;
+      border-radius: 1px;
+      transform: translateX(-50%);
+    }
+    .ge-marker-tick.ping {
+      background: #22d3ee;
+      box-shadow: 0 0 6px #22d3ee;
+    }
+    .ge-marker-tick.holo {
+      background: #a78bfa;
+      box-shadow: 0 0 6px #a78bfa;
+      height: 12px;
+    }
+    .ge-marker-sneak {
+      position: absolute;
+      bottom: 3px;
+      height: 4px;
+      background: rgba(251, 191, 36, 0.85);
+      border-radius: 1px;
+    }
+    #ge-scrubber {
+      width: 100%;
+      margin: 0;
+      accent-color: #22d3ee;
+      cursor: pointer;
+      position: relative;
+      z-index: 2;
+    }
+    .ge-time-readout {
+      font-family: 'SpaceMono', monospace;
+      font-size: 13px;
+      font-weight: 700;
+      color: #22d3ee;
+      min-width: 104px;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .ge-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .ge-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .ge-group-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      text-transform: uppercase;
+      margin-right: 2px;
+    }
+    .ge-mini-btn {
+      pointer-events: auto;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 8px;
+      color: #e0f2fe;
+      background: rgba(10, 24, 46, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s, box-shadow 0.12s;
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+    }
+    .ge-mini-btn:hover {
+      border-color: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.35);
+    }
+    .ge-mini-btn.active {
+      background: rgba(34, 211, 238, 0.28);
+      border-color: #22d3ee;
+      color: #ffffff;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.45);
+    }
+    .ge-mini-btn.sneak-on {
+      background: rgba(251, 191, 36, 0.26);
+      border-color: #fbbf24;
+      color: #fef3c7;
+    }
+    .ge-mini-btn.holo-on {
+      background: rgba(167, 139, 250, 0.3);
+      border-color: #a78bfa;
+      color: #ede9fe;
+    }
+    .ghost-chip.editable {
+      cursor: pointer;
+      pointer-events: auto;
+      transition: transform 0.1s, box-shadow 0.14s;
+    }
+    .ghost-chip.editable:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    /* Responsive adjustments for mobile / narrow viewports */
+    @media (max-width: 760px) {
+      #hud-layer {
+        padding: 10px;
+      }
+      .hud-top {
+        grid-template-columns: 1fr auto;
+        grid-template-rows: auto auto;
+        gap: 6px;
+      }
+      .hud-left {
+        grid-column: 1;
+        grid-row: 1;
+        padding: 6px 10px;
+      }
+      .hud-right {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      .hud-center {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        padding: 5px 14px 7px;
+        min-width: 150px;
+      }
+      #hud-timer {
+        font-size: 22px;
+      }
+      .controls-hint {
+        display: none;
+      }
+      .bp-btn {
+        font-size: 12px;
+        padding: 8px 11px;
+      }
+      .title-frame {
+        padding: 14px 12px;
+      }
+      .level-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .victory-stats, .records-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .cosmetic-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .record-row {
+        grid-template-columns: 68px minmax(0, 1fr) 44px 72px;
+      }
+      .record-row > :last-child {
+        display: none;
+      }
+    }
+
+    @media (max-height: 460px) {
+      .overlay-screen {
+        padding: 8px;
+      }
+      .title-frame {
+        padding: 10px 14px;
+        max-height: calc(100dvh - 16px);
+      }
+      .title-sub {
+        display: none;
+      }
+      .game-title {
+        font-size: 26px;
+      }
+      .title-cta-row {
+        margin: 6px 0 8px;
+      }
+      .title-cta-row .bp-btn {
+        padding: 8px 16px;
+        font-size: 12px;
+      }
+      .level-grid {
+        max-height: 126px;
+      }
+    }
+
+    /* Custom Level Editor Overlay */
+    #level-editor-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 27;
+    }
+    #level-editor-overlay.hidden {
+      display: none;
+    }
+    .le-top-bar {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 1180px;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .le-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .le-name-input {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #f0f9ff;
+      background: rgba(5, 13, 28, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.55);
+      padding: 6px 10px;
+      width: 176px;
+      text-transform: uppercase;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .le-name-input:focus {
+      border-color: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.38);
+    }
+    .le-size-select {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #e0f2fe;
+      background: rgba(5, 13, 28, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      padding: 6px 8px;
+      cursor: pointer;
+      outline: none;
+    }
+    .le-top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .le-top-actions .bp-btn {
+      padding: 7px 11px;
+      font-size: 11.5px;
+    }
+    .le-saved-drawer {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 680px;
+      max-height: 240px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      align-self: flex-end;
+    }
+    .le-saved-drawer.hidden {
+      display: none;
+    }
+    .le-saved-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #38bdf8;
+      text-transform: uppercase;
+    }
+    .le-saved-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .le-saved-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 9px;
+      background: rgba(8, 19, 38, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      font-size: 12px;
+    }
+    .le-saved-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .le-saved-name {
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+    }
+    .le-saved-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .le-saved-btns {
+      display: flex;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .le-dock {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 1180px;
+      padding: 8px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .le-palette-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      justify-content: center;
+    }
+    .le-tool-btn {
+      pointer-events: auto;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      color: #cbd5e1;
+      background: rgba(8, 19, 38, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      cursor: pointer;
+      transition: border-color 0.12s, background 0.12s, box-shadow 0.12s, color 0.12s;
+      clip-path: polygon(0 0, calc(100% - 5px) 0, 100% 5px, 100% 100%, 5px 100%, 0 calc(100% - 5px));
+      white-space: nowrap;
+    }
+    .le-tool-btn:hover {
+      color: #f8fafc;
+      border-color: #22d3ee;
+    }
+    .le-tool-btn.active {
+      color: #02111f;
+      background: linear-gradient(135deg, #22d3ee, #38bdf8);
+      border-color: #a5f3fc;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.55);
+    }
+    .le-tool-btn.danger-tool.active {
+      color: #fff1f2;
+      background: linear-gradient(135deg, #e11d48, #f43f5e);
+      border-color: #fda4af;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+    }
+    .le-options-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .le-opts-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .le-hint {
+      font-size: 11px;
+      color: #94a3b8;
+      letter-spacing: 0.03em;
+    }
+    .le-hint b {
+      color: #38bdf8;
+    }
+    .bp-btn.editor-btn {
+      border-color: rgba(56, 189, 248, 0.85);
+      background: linear-gradient(135deg, rgba(14, 42, 82, 0.94), rgba(49, 27, 94, 0.9));
+      color: #bae6fd;
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.28);
+    }
+    .bp-btn.editor-btn:hover {
+      border-color: #67e8f9;
+      box-shadow: 0 0 22px rgba(56, 189, 248, 0.55);
+    }
+    .bp-btn.gadget-emp {
+      border-color: rgba(34, 211, 238, 0.85);
+      background: linear-gradient(135deg, rgba(8, 51, 68, 0.94), rgba(12, 34, 62, 0.92));
+      color: #a5f3fc;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.28);
+    }
+    .bp-btn.gadget-smoke {
+      border-color: rgba(167, 139, 250, 0.85);
+      background: linear-gradient(135deg, rgba(46, 16, 101, 0.92), rgba(20, 24, 58, 0.92));
+      color: #ddd6fe;
+      box-shadow: 0 0 12px rgba(167, 139, 250, 0.28);
+    }
+    .bp-btn.gadget-cutter {
+      border-color: rgba(251, 191, 36, 0.85);
+      background: linear-gradient(135deg, rgba(69, 26, 3, 0.92), rgba(40, 22, 12, 0.92));
+      color: #fde68a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+    }
+    .bp-btn.gadget-hacker {
+      border-color: rgba(16, 185, 129, 0.88);
+      background: linear-gradient(135deg, rgba(6, 78, 59, 0.92), rgba(10, 32, 34, 0.92));
+      color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.3);
+    }
+    .bp-btn.gadget-emp.cooldown,
+    .bp-btn.gadget-smoke.cooldown,
+    .bp-btn.gadget-cutter.cooldown,
+    .bp-btn.gadget-hacker.cooldown {
+      opacity: 0.72;
+    }
+    .bp-btn.gadget-emp.depleted,
+    .bp-btn.gadget-smoke.depleted,
+    .bp-btn.gadget-cutter.depleted,
+    .bp-btn.gadget-hacker.depleted {
+      opacity: 0.45;
+      box-shadow: none;
+      border-color: rgba(100, 116, 139, 0.45);
+      color: #64748b;
+    }
+    .bp-btn.coop-btn {
+      border-color: rgba(244, 114, 182, 0.82);
+      background: linear-gradient(135deg, rgba(74, 22, 62, 0.92), rgba(66, 42, 10, 0.88));
+      color: #fbcfe8;
+      box-shadow: 0 0 14px rgba(244, 114, 182, 0.28);
+    }
+    .bp-btn.coop-btn:hover {
+      border-color: #fbbf24;
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.48);
+    }
+    .ge-marker-tick.emp {
+      background: #06b6d4;
+      box-shadow: 0 0 6px #22d3ee;
+      height: 12px;
+    }
+    .ge-marker-tick.smoke {
+      background: #c084fc;
+      box-shadow: 0 0 6px #c084fc;
+      height: 12px;
+    }
+    .ge-marker-tick.cutter {
+      background: #fbbf24;
+      box-shadow: 0 0 6px #fbbf24;
+      height: 12px;
+    }
+    .ge-marker-tick.hacker {
+      background: #10b981;
+      box-shadow: 0 0 6px #10b981;
+      height: 12px;
+    }
+    .ghost-chip.coop-chip {
+      box-shadow: 0 0 8px currentColor;
+      background: rgba(38, 18, 42, 0.88);
+    }
+    #coop-recording-banner {
+      position: fixed;
+      top: 104px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 16px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.88);
+      box-shadow: 0 0 20px rgba(251, 191, 36, 0.4);
+      z-index: 24;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    /* Heist Planning Lobby (Async Co-Op Ghosts — Tactical Briefing Room) */
+    .coop-frame {
+      max-width: 1040px;
+      width: 100%;
+      max-height: calc(100dvh - 24px);
+      display: flex;
+      flex-direction: column;
+      padding: 15px 18px 13px;
+      background: linear-gradient(135deg, rgba(6, 14, 30, 0.96), rgba(16, 18, 46, 0.95));
+      border-color: rgba(244, 114, 182, 0.62);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      overflow: hidden;
+    }
+    .lobby-scroll-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 4px;
+      flex: 1;
+      min-height: 0;
+    }
+    .lobby-telemetry-strip {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.25fr);
+      gap: 10px;
+    }
+    @media (max-width: 780px) {
+      .lobby-telemetry-strip {
+        grid-template-columns: 1fr;
+      }
+    }
+    .lobby-success-card {
+      background: linear-gradient(135deg, rgba(6, 22, 44, 0.92), rgba(14, 20, 48, 0.92));
+      border: 1px solid rgba(34, 211, 238, 0.42);
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.08);
+    }
+    .lobby-success-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lobby-success-pct {
+      font-family: 'SpaceMono', monospace;
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1;
+      color: #34d399;
+      text-shadow: 0 0 14px currentColor;
+    }
+    .lobby-success-tier {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 2px 7px;
+      border: 1px solid currentColor;
+      background: rgba(4, 10, 22, 0.85);
+    }
+    .success-meter-bg {
+      width: 100%;
+      height: 8px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      overflow: hidden;
+      position: relative;
+    }
+    .success-meter-fill {
+      height: 100%;
+      width: 50%;
+      background: linear-gradient(90deg, #06b6d4, #34d399);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.65);
+      transition: width 0.25s ease, background 0.25s ease;
+    }
+    .lobby-success-breakdown {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+    }
+    .lobby-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+    @media (max-width: 620px) {
+      .lobby-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .lobby-kpi-cell {
+      background: rgba(7, 18, 38, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 8px 9px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 3px;
+    }
+    .lobby-kpi-k {
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      color: #94a3b8;
+      text-transform: uppercase;
+    }
+    .lobby-kpi-v {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #e0f2fe;
+      line-height: 1.1;
+    }
+    .lobby-kpi-sub {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      color: #64748b;
+    }
+
+    /* Team Ghost Timelines (20.0s Loop Visual Bars) */
+    .lobby-timeline-panel {
+      background: rgba(7, 17, 36, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.34);
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .timeline-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      color: #94a3b8;
+    }
+    .timeline-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .timeline-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 1px;
+      display: inline-block;
+    }
+    .timeline-ruler {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr) 46px;
+      gap: 8px;
+      align-items: center;
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      color: #64748b;
+    }
+    .timeline-ruler-ticks {
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.22);
+      padding-bottom: 2px;
+    }
+    .timeline-rows {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .timeline-row {
+      display: grid;
+      grid-template-columns: 112px minmax(0, 1fr) 46px;
+      gap: 8px;
+      align-items: center;
+    }
+    .timeline-agent-label {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .timeline-track {
+      position: relative;
+      height: 20px;
+      background-color: rgba(3, 9, 20, 0.92);
+      background-image: linear-gradient(90deg, rgba(56, 189, 248, 0.16) 1px, transparent 1px);
+      background-size: 25% 100%;
+      border: 1px solid rgba(56, 189, 248, 0.26);
+      overflow: visible;
+    }
+    .timeline-active-bar {
+      position: absolute;
+      left: 0;
+      top: 2px;
+      bottom: 2px;
+      opacity: 0.36;
+      border-right: 2px solid currentColor;
+    }
+    .timeline-sneak-bar {
+      position: absolute;
+      bottom: 2px;
+      height: 4px;
+      background: rgba(251, 191, 36, 0.85);
+      border-radius: 1px;
+    }
+    .timeline-pin {
+      position: absolute;
+      top: -2px;
+      width: 7px;
+      height: 22px;
+      transform: translateX(-50%);
+      border-radius: 1px;
+      box-shadow: 0 0 8px currentColor;
+      cursor: help;
+      z-index: 3;
+    }
+    .timeline-pin::after {
+      content: attr(data-tag);
+      position: absolute;
+      top: -1px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: 'SpaceMono', monospace;
+      font-size: 8px;
+      font-weight: 700;
+      color: #020617;
+      background: currentColor;
+      padding: 0 3px;
+      line-height: 1.25;
+      white-space: nowrap;
+      border-radius: 1px;
+    }
+    .timeline-dur-val {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      color: #cbd5e1;
+      text-align: right;
+    }
+    .lobby-floor-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #67e8f9;
+      background: rgba(8, 32, 56, 0.85);
+      border: 1px solid rgba(34, 211, 238, 0.48);
+      letter-spacing: 0.06em;
+    }
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.95fr);
+      gap: 10px;
+    }
+    @media (max-width: 780px) {
+      .lobby-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .lobby-col {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .coop-card {
+      background: rgba(8, 19, 38, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .coop-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .lobby-ghost-card {
+      background: rgba(10, 22, 46, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.36);
+      border-left: 3px solid #22d3ee;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lobby-ghost-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .role-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 2px 7px;
+      border-radius: 2px;
+      border: 1px solid currentColor;
+      background: rgba(4, 10, 24, 0.85);
+      text-transform: uppercase;
+    }
+    .lobby-stats-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 5px;
+    }
+    .lobby-stat-cell {
+      background: rgba(4, 12, 26, 0.78);
+      border: 1px solid rgba(56, 189, 248, 0.18);
+      padding: 4px 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+    .lobby-stat-k {
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+    .lobby-stat-v {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #e0f2fe;
+      font-weight: 700;
+    }
+    .lobby-gadget-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .lobby-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+      transition: border-color 0.12s, box-shadow 0.12s;
+    }
+    .lobby-pill.active {
+      border-color: #22d3ee;
+      color: #a5f3fc;
+      background: rgba(8, 51, 68, 0.75);
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.22);
+    }
+    .lobby-pill.core {
+      border-color: rgba(167, 139, 250, 0.78);
+      color: #ddd6fe;
+      background: rgba(46, 16, 101, 0.52);
+      cursor: default;
+    }
+    .synergy-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .synergy-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 9px;
+      background: rgba(5, 14, 28, 0.86);
+      border: 1px solid rgba(71, 85, 105, 0.35);
+      opacity: 0.62;
+      transition: opacity 0.15s, border-color 0.15s, box-shadow 0.15s;
+    }
+    .synergy-item.active {
+      opacity: 1;
+      border-color: var(--syn-color, #22d3ee);
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.2), inset 0 0 10px rgba(34, 211, 238, 0.08);
+      background: rgba(8, 24, 48, 0.94);
+    }
+    .synergy-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.05em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .synergy-tag {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      padding: 1px 5px;
+      border: 1px solid var(--syn-color, #22d3ee);
+      color: var(--syn-color, #22d3ee);
+    }
+    .synergy-desc {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+    .synergy-item.active .synergy-desc {
+      color: #a7f3d0;
+    }
+    .synergy-state {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border: 1px solid rgba(100, 116, 139, 0.45);
+      color: #94a3b8;
+      flex-shrink: 0;
+    }
+    .synergy-item.active .synergy-state {
+      border-color: var(--syn-color, #22d3ee);
+      color: var(--syn-color, #22d3ee);
+      background: rgba(6, 20, 38, 0.9);
+    }
+    .coop-slot-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 7px 10px;
+      background: rgba(12, 24, 48, 0.9);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      font-size: 12px;
+    }
+    .coop-textarea {
+      width: 100%;
+      min-height: 50px;
+      max-height: 82px;
+      resize: vertical;
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #e0f2fe;
+      background: rgba(4, 10, 22, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      padding: 6px 8px;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .coop-textarea:focus {
+      border-color: #fbbf24;
+      box-shadow: 0 0 10px rgba(251, 191, 36, 0.3);
+    }
+    .coop-empty {
+      font-size: 12px;
+      color: #94a3b8;
+      padding: 4px 2px;
+      line-height: 1.4;
+    }
+    .lobby-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(56, 189, 248, 0.24);
+    }
+
+    /* Community Level Browser & Sharing Hub */
+    .comm-stats-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .comm-stat-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 4px 9px;
+      background: rgba(6, 19, 38, 0.9);
+      border: 1px solid rgba(34, 211, 238, 0.32);
+      color: #94a3b8;
+      letter-spacing: 0.05em;
+    }
+    .comm-stat-pill b {
+      color: #67e8f9;
+    }
+    .user-rated-badge {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border: 1px solid rgba(251, 191, 36, 0.65);
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.16);
+    }
+    .bp-btn.hub-btn {
+      border-color: rgba(56, 232, 255, 0.85);
+      background: linear-gradient(135deg, rgba(8, 52, 78, 0.92), rgba(14, 74, 88, 0.9));
+      color: #cffafe;
+      box-shadow: 0 0 14px rgba(34, 211, 238, 0.28);
+    }
+    .bp-btn.hub-btn:hover {
+      border-color: #a5f3fc;
+      box-shadow: 0 0 22px rgba(34, 211, 238, 0.55);
+    }
+    .community-frame {
+      max-width: 1020px;
+      width: 100%;
+      max-height: calc(100dvh - 28px);
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px 14px;
+      background: linear-gradient(135deg, rgba(5, 14, 28, 0.96), rgba(9, 24, 48, 0.95));
+      border-color: rgba(34, 211, 238, 0.55);
+      overflow: hidden;
+    }
+    .comm-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .comm-search-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+    .comm-input {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      color: #f0f9ff;
+      background: rgba(4, 11, 24, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.42);
+      padding: 6px 10px;
+      outline: none;
+      min-width: 170px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .comm-input:focus {
+      border-color: #22d3ee;
+      box-shadow: 0 0 10px rgba(34, 211, 238, 0.3);
+    }
+    .comm-tag-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+    .comm-drawer {
+      background: rgba(7, 18, 38, 0.95);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .comm-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      overflow-y: auto;
+      padding-right: 4px;
+      flex: 1;
+      min-height: 180px;
+    }
+    @media (max-width: 760px) {
+      .comm-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .comm-card {
+      background: rgba(8, 20, 40, 0.9);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .comm-card:hover {
+      border-color: #22d3ee;
+      box-shadow: 0 0 16px rgba(34, 211, 238, 0.2);
+    }
+    .comm-card-top {
+      display: grid;
+      grid-template-columns: 124px minmax(0, 1fr);
+      gap: 10px;
+      align-items: start;
+    }
+    .comm-minimap-box {
+      width: 124px;
+      height: 92px;
+      background: rgba(3, 9, 20, 0.94);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px;
+      flex-shrink: 0;
+    }
+    .comm-minimap-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .comm-card-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #f8fafc;
+      letter-spacing: 0.04em;
+      line-height: 1.15;
+    }
+    .comm-card-author {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #38bdf8;
+      margin-top: 2px;
+    }
+    .comm-card-desc {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      line-height: 1.32;
+      margin-top: 4px;
+    }
+    .comm-tags-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 5px;
+    }
+    .comm-tag-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border: 1px solid rgba(56, 189, 248, 0.38);
+      color: #7dd3fc;
+      background: rgba(7, 25, 48, 0.82);
+    }
+    .comm-card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      padding-top: 6px;
+      border-top: 1px solid rgba(56, 189, 248, 0.16);
+    }
+    .comm-rating-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .star-bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 1px;
+    }
+    .star-btn {
+      background: transparent;
+      border: none;
+      padding: 1px 2px;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      color: #475569;
+      transition: transform 0.1s, color 0.1s;
+    }
+    .star-btn.filled {
+      color: #fbbf24;
+      text-shadow: 0 0 8px rgba(251, 191, 36, 0.55);
+    }
+    .star-btn:hover {
+      transform: scale(1.18);
+      color: #fde68a;
+    }
+    .upvote-btn {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 3px 7px;
+      background: rgba(8, 22, 44, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: #94a3b8;
+      cursor: pointer;
+    }
+    .upvote-btn.upvoted {
+      border-color: #34d399;
+      color: #6ee7b7;
+      background: rgba(6, 78, 59, 0.45);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.3);
+    }
+    /* Master Heist Challenge Mode */
+    .bp-btn.master-btn {
+      border-color: rgba(244, 63, 94, 0.85);
+      background: linear-gradient(135deg, rgba(136, 19, 55, 0.88), rgba(120, 53, 15, 0.72));
+      color: #fde68a;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.28);
+    }
+    .bp-btn.master-btn:hover {
+      border-color: #fbbf24;
+      color: #ffffff;
+      box-shadow: 0 0 20px rgba(244, 63, 94, 0.5);
+    }
+    .bp-btn.master-btn.armed {
+      border-color: #fbbf24;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.45), inset 0 0 12px rgba(244, 63, 94, 0.4);
+    }
+    .bp-btn.locked-gadget {
+      opacity: 0.42 !important;
+      border-color: rgba(244, 63, 94, 0.65) !important;
+      background: rgba(69, 10, 26, 0.72) !important;
+      color: #fda4af !important;
+      text-decoration: line-through;
+      cursor: not-allowed;
+    }
+    .master-hud-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+    .master-hud-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 2px 6px;
+      border: 1px solid rgba(244, 63, 94, 0.75);
+      background: rgba(136, 19, 55, 0.55);
+      color: #fecdd3;
+      text-transform: uppercase;
+    }
+    .master-hud-pill.tier {
+      border-color: rgba(251, 191, 36, 0.85);
+      background: rgba(120, 53, 15, 0.6);
+      color: #fde68a;
+    }
+    .master-frame {
+      width: min(760px, 94vw);
+      max-height: 90dvh;
+      overflow-y: auto;
+      padding: 20px 22px;
+      border-color: rgba(244, 63, 94, 0.65);
+      box-shadow: 0 0 42px rgba(244, 63, 94, 0.18), inset 0 0 24px rgba(136, 19, 55, 0.2);
+    }
+    .master-preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin: 10px 0 14px;
+    }
+    .master-preset-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      padding: 6px 11px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(244, 63, 94, 0.42);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .master-preset-btn:hover {
+      border-color: #fb7185;
+      color: #fff;
+    }
+    .master-preset-btn.active {
+      border-color: #fbbf24;
+      background: linear-gradient(135deg, rgba(159, 18, 57, 0.75), rgba(146, 64, 14, 0.65));
+      color: #fef08a;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.35);
+    }
+    .master-mod-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 720px) {
+      .master-mod-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .master-mod-card {
+      text-align: left;
+      padding: 12px 13px;
+      background: rgba(8, 18, 36, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      color: #e2e8f0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+    }
+    .master-mod-card:hover {
+      border-color: rgba(251, 113, 133, 0.75);
+    }
+    .master-mod-card.active {
+      border-color: #f43f5e;
+      background: linear-gradient(160deg, rgba(136, 19, 55, 0.55), rgba(15, 23, 42, 0.94));
+      box-shadow: 0 0 16px rgba(244, 63, 94, 0.25);
+    }
+    .master-mod-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .master-mod-name {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: #f8fafc;
+    }
+    .master-mod-mult {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fbbf24;
+    }
+    .master-mod-desc {
+      font-size: 11.5px;
+      line-height: 1.38;
+      color: #94a3b8;
+    }
+    .master-mod-state {
+      margin-top: auto;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #64748b;
+    }
+    .master-mod-card.active .master-mod-state {
+      color: #fda4af;
+    }
+    .master-summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 11px 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      margin-bottom: 14px;
+    }
+    .master-summary-metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .master-summary-k {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.1em;
+      color: #94a3b8;
+    }
+    .master-summary-v {
+      font-family: 'SpaceMono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fde68a;
+    }
+    .vic-master-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      margin: 0 0 12px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(136, 19, 55, 0.52), rgba(120, 53, 15, 0.42));
+      border: 1px solid rgba(251, 191, 36, 0.68);
+      box-shadow: 0 0 18px rgba(244, 63, 94, 0.25);
+    }
+    .vic-master-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #fde68a;
+    }
+    .vic-master-mods {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    /* Master Heist Global Leaderboard */
+    .master-tabs {
+      display: flex;
+      gap: 8px;
+      margin: 0 0 12px;
+      border-bottom: 1px solid rgba(244, 63, 94, 0.35);
+      padding-bottom: 8px;
+    }
+    .master-tab-btn {
+      font-family: 'ChakraPetch', sans-serif;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      padding: 7px 14px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      color: #cbd5e1;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 6px, 100% 100%, 6px 100%, 0 calc(100% - 6px));
+    }
+    .master-tab-btn:hover {
+      border-color: #fb7185;
+      color: #fff;
+    }
+    .master-tab-btn.active {
+      border-color: #fbbf24;
+      background: linear-gradient(135deg, rgba(159, 18, 57, 0.82), rgba(146, 64, 14, 0.7));
+      color: #fef08a;
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.35);
+    }
+    .mlb-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      background: rgba(8, 18, 36, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      margin-bottom: 10px;
+    }
+    .mlb-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .mlb-callsign-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+    .mlb-callsign-input {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #67e8f9;
+      background: rgba(2, 10, 24, 0.94);
+      border: 1px solid rgba(34, 211, 238, 0.52);
+      padding: 5px 8px;
+      width: 122px;
+      text-transform: uppercase;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+    .mlb-callsign-input:focus {
+      border-color: #fbbf24;
+      box-shadow: 0 0 8px rgba(251, 191, 36, 0.35);
+    }
+    .mlb-best-pill {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      padding: 5px 9px;
+      background: rgba(8, 51, 68, 0.72);
+      border: 1px solid rgba(34, 211, 238, 0.5);
+      color: #a5f3fc;
+    }
+    .mlb-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 3px;
+      margin-bottom: 12px;
+    }
+    .mlb-head-row,
+    .mlb-row {
+      display: grid;
+      grid-template-columns: 42px minmax(115px, 1.25fr) 74px 72px 66px minmax(120px, 1.35fr) 68px;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 10px;
+      font-size: 11.5px;
+    }
+    .mlb-head-row {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.7);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.25);
+      padding-top: 5px;
+      padding-bottom: 5px;
+    }
+    .mlb-row {
+      background: rgba(8, 19, 38, 0.88);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      color: #e2e8f0;
+    }
+    .mlb-row.top-rank {
+      border-color: rgba(251, 191, 36, 0.45);
+      background: linear-gradient(90deg, rgba(120, 53, 15, 0.28), rgba(8, 19, 38, 0.9));
+    }
+    .mlb-row.is-player {
+      border-color: rgba(34, 211, 238, 0.72);
+      background: linear-gradient(90deg, rgba(8, 51, 68, 0.62), rgba(15, 23, 42, 0.94));
+      box-shadow: inset 0 0 14px rgba(34, 211, 238, 0.16);
+    }
+    .mlb-row.is-player-best {
+      border-color: #fbbf24;
+      background: linear-gradient(90deg, rgba(146, 64, 14, 0.48), rgba(8, 51, 68, 0.72));
+      box-shadow: 0 0 14px rgba(251, 191, 36, 0.22), inset 0 0 14px rgba(34, 211, 238, 0.2);
+    }
+    .mlb-rank {
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      font-size: 12px;
+      color: #cbd5e1;
+    }
+    .mlb-rank.r1 { color: #fbbf24; }
+    .mlb-rank.r2 { color: #e2e8f0; }
+    .mlb-rank.r3 { color: #fb923c; }
+    .mlb-agent {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'SpaceMono', monospace;
+      font-weight: 700;
+      color: #f8fafc;
+      min-width: 0;
+      flex-wrap: wrap;
+    }
+    .mlb-you-tag {
+      font-size: 8.5px;
+      padding: 1px 5px;
+      background: #06b6d4;
+      color: #02111f;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .mlb-best-tag {
+      font-size: 8.5px;
+      padding: 1px 5px;
+      background: #fbbf24;
+      color: #1c1917;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+    }
+    .mlb-mono {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+    .mlb-eff {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #34d399;
+    }
+    .mlb-time {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #67e8f9;
+    }
+    .mlb-mods {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .mlb-mod-chip {
+      font-family: 'SpaceMono', monospace;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 4px;
+      background: rgba(159, 18, 57, 0.55);
+      border: 1px solid rgba(251, 113, 133, 0.48);
+      color: #fecdd3;
+      white-space: nowrap;
+    }
+    .mlb-mult {
+      font-family: 'SpaceMono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      color: #fbbf24;
+      text-align: right;
+    }
+    @media (max-width: 680px) {
+      .mlb-head-row,
+      .mlb-row {
+        grid-template-columns: 34px 1fr 58px 54px 54px;
+        font-size: 10.5px;
+      }
+      .mlb-col-floor,
+      .mlb-col-mods {
+        display: none;
+      }
+    }
+
+    /* Level Editor Custom Guard Patrol Route Inspector */
+    .le-patrol-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 7px;
+      padding: 6px 9px;
+      background: rgba(20, 12, 32, 0.88);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      box-shadow: inset 0 0 12px rgba(251, 191, 36, 0.1);
+    }
+    .le-patrol-bar.hidden {
+      display: none;
+    }
+    .le-patrol-left {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .le-patrol-title {
+      font-family: 'SpaceMono', monospace;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #fde047;
+    }
+    .le-wp-list {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+    }
+    .le-wp-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 5px;
+      background: rgba(8, 19, 38, 0.94);
+      border: 1px solid rgba(251, 191, 36, 0.5);
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      color: #fef08a;
+    }
+    .le-wp-chip.start-wp {
+      border-color: rgba(56, 189, 248, 0.72);
+      color: #67e8f9;
+    }
+    .le-wp-mini {
+      background: transparent;
+      border: none;
+      color: #94a3b8;
+      cursor: pointer;
+      font-family: 'SpaceMono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .le-wp-mini:hover {
+      color: #ffffff;
+    }
+    .le-wp-mini.del:hover {
+      color: #fb7185;
+    }
+    .le-patrol-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+    .ge-mini-btn.patrol-draw-active {
+      background: linear-gradient(135deg, #f59e0b, #fbbf24);
+      color: #0f172a;
+      border-color: #fef08a;
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+    /* Laser Vault Difficulty Selector Bar & HUD Variant Badges */
+    .lv-diff-bar {
+      margin-top: 8px;
+      padding: 8px 10px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.86);
+      border: 1px solid rgba(244, 114, 182, 0.45);
+      box-shadow: 0 0 16px rgba(244, 114, 182, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .lv-diff-bar.hidden {
+      display: none;
+    }
+    .lv-diff-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: #f472b6;
+      text-transform: uppercase;
+    }
+    .lv-diff-desc {
+      color: #cbd5e1;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      text-transform: none;
+      font-size: 11px;
+    }
+    .lv-diff-pills {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .lv-diff-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      padding: 6px 8px;
+      border-radius: 3px;
+      border: 1px solid rgba(148, 163, 184, 0.32);
+      background: rgba(15, 23, 42, 0.72);
+      color: #e2e8f0;
+      cursor: pointer;
+      font-family: inherit;
+      text-align: left;
+      transition: transform 0.12s ease, border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+    .lv-diff-pill:hover {
+      transform: translateY(-1px);
+      border-color: var(--lv-accent, #22d3ee);
+    }
+    .lv-diff-pill.active {
+      border-color: var(--lv-accent, #22d3ee);
+      background: rgba(30, 41, 59, 0.94);
+      box-shadow: 0 0 12px color-mix(in srgb, var(--lv-accent, #22d3ee) 38%, transparent);
+    }
+    .lv-diff-pill-top {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--lv-accent, #22d3ee);
+    }
+    .lv-diff-pill-meta {
+      font-size: 10px;
+      color: #94a3b8;
+      font-family: 'SpaceMono', monospace;
+    }
+    .lv-variant-pill {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      padding: 2px 7px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .lv-variant-pill.elite {
+      background: rgba(245, 158, 11, 0.2);
+      border: 1px solid rgba(245, 158, 11, 0.78);
+      color: #fcd34d;
+    }
+    .lv-variant-pill.hardcore {
+      background: rgba(244, 63, 94, 0.22);
+      border: 1px solid rgba(244, 63, 94, 0.82);
+      color: #fda4af;
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="game-canvas"></canvas>
+    <div id="vfx-heartbeat"></div>
+    <div id="vfx-rewind"></div>
+    <div id="vfx-alarm"></div>
+
+    <!-- Floating Virtual Thumbstick -->
+    <div id="joystick-base"><div id="joystick-knob"></div></div>
+
+    <!-- In-Game HUD -->
+    <div id="hud-layer" style="display:none;">
+      <div class="hud-top">
+        <div class="bp-panel hud-left">
+          <div class="hud-level-tag" id="hud-level-tag">FLOOR 01/55 // PAR 2 LOOPS</div>
+          <div class="hud-level-name" id="hud-level-name">THE FOYER VAULT</div>
+          <div class="hud-objectives">
+            <span class="obj-pill" id="obj-diamond">DIAMOND: LOCKED</span>
+            <span class="obj-pill" id="obj-exit">EXIT: 0/1</span>
+            <span class="obj-pill" id="obj-terminals" style="display:none;">TERMS: 0/1</span>
+          </div>
+          <div class="master-hud-strip hidden" id="hud-master-strip"></div>
+        </div>
+
+        <div class="bp-panel hud-center">
+          <div class="timer-row">
+            <span class="loop-badge" id="hud-loop-num">LOOP 1</span>
+            <span id="hud-timer">20.0s</span>
+          </div>
+          <div class="timer-bar-bg">
+            <div id="hud-timer-bar"></div>
+          </div>
+          <div class="ghost-roster" id="hud-ghost-roster"></div>
+        </div>
+
+        <div class="hud-right">
+          <button class="bp-btn editor-btn hidden" id="btn-back-editor" title="Return to Level Editor">BACK TO EDITOR</button>
+          <button class="bp-btn ultra-toggle active-toggle" id="btn-gfx" title="Toggle Graphics Quality (ULTRA 8K / HIGH)">8K ULTRA</button>
+          <button class="bp-btn active-toggle" id="btn-pulse" title="Toggle Stealth Synth Pulse">SYNTH ON</button>
+          <button class="bp-btn" id="btn-mute" title="Toggle Audio">SFX ON</button>
+          <button class="bp-btn" id="btn-menu" title="Levels &amp; Menu">MENU</button>
+        </div>
+      </div>
+
+      <div class="bp-panel hidden" id="coop-recording-banner">★ RECORDING CO-OP GHOST: ALLY 1 — PRESS [R] TO LOCK IN</div>
+      <div class="bp-panel" id="hud-toast">LOOP RECORDED</div>
+
+      <div class="hud-bottom">
+        <div class="bp-panel controls-hint">
+          <b>WASD / Drag</b> Move &nbsp;•&nbsp; <b>1–6</b> Gadgets &amp; Clones &nbsp;•&nbsp; <b>Q</b> Holo &nbsp;•&nbsp; <b>E</b> Ping &nbsp;•&nbsp; <b>C</b> Co-Op &nbsp;•&nbsp; <b>G</b> Editor &nbsp;•&nbsp; <b>R</b> Next Loop
+        </div>
+        <div class="action-cluster">
+          <button class="bp-btn gadget-emp" id="btn-emp" title="Deploy EMP Sticky Mine (1)">EMP [1] • 2/2</button>
+          <button class="bp-btn gadget-smoke" id="btn-smoke" title="Throw Decoy Smoke Bomb (2)">SMOKE [2] • 2/2</button>
+          <button class="bp-btn gadget-cutter hidden" id="btn-cutter" title="Fire Glass-Cutter Laser (3)">CUT [3] • 2/2</button>
+          <button class="bp-btn gadget-hacker" id="btn-hacker" title="Hack &amp; Loop Nearby Security Camera (4)">HACK [4] • 2/2</button>
+          <button class="bp-btn gadget-clone-decoy hidden" id="btn-clone-decoy" title="Emit Quantum Clone Decoy Pulse (5)">DECOY [5]</button>
+          <button class="bp-btn gadget-tripwire hidden" id="btn-tripwire" title="Deploy Neon Clone Tripwire (6)">WIRE [6] • 2/2</button>
+          <button class="bp-btn holo" id="btn-holo" title="Deploy Hologram Decoy (Q or F)">HOLO [Q] • 2/2</button>
+          <button class="bp-btn accent" id="btn-decoy">PING [E]</button>
+          <button class="bp-btn" id="btn-sneak">SNEAK</button>
+          <button class="bp-btn coop-btn" id="btn-coop" title="Async Co-Op Ghosts: Record local ally or import/export Ghost Codes (C)">CO-OP [C]</button>
+          <button class="bp-btn accent" id="btn-ghost-editor" title="Fine-tune recorded ghost paths &amp; actions (G)">EDITOR [G]</button>
+          <button class="bp-btn gold hidden" id="btn-ad-recharge" title="Watch a short ad to recharge all gadgets &amp; holograms">RECHARGE [AD]</button>
+          <button class="bp-btn warn" id="btn-undo">UNDO</button>
+          <button class="bp-btn primary" id="btn-next-loop">NEXT LOOP [R]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Ghost Playback Editor Overlay -->
+    <div id="ghost-editor-overlay" class="hidden">
+      <div class="bp-panel ge-top-bar">
+        <div class="ge-title-block">
+          <span class="ge-eyebrow">GHOST PLAYBACK EDITOR // TIMELINE CALIBRATION</span>
+          <span class="ge-subtitle" id="ge-hint-text">Drag glowing 3D waypoints on the floor, scrub timeline, or toggle actions below</span>
+        </div>
+        <div class="ge-ghost-tabs" id="ge-ghost-tabs"></div>
+      </div>
+
+      <div class="bp-panel ge-dock">
+        <div class="ge-timeline-row">
+          <button class="ge-mini-btn active" id="ge-btn-play" title="Play / Pause Preview (Space)">▶ PLAY</button>
+          <div class="ge-scrubber-wrap">
+            <div class="ge-markers" id="ge-markers"></div>
+            <input type="range" id="ge-scrubber" min="0" max="20" step="0.05" value="0" aria-label="Ghost Timeline Scrubber">
+          </div>
+          <span class="ge-time-readout" id="ge-time-readout">00.0s / 20.0s</span>
+        </div>
+
+        <div class="ge-controls-row">
+          <div class="ge-group">
+            <span class="ge-group-label">PATH NUDGE</span>
+            <button class="ge-mini-btn" id="ge-nudge-w" title="Nudge Path West">◀ W</button>
+            <button class="ge-mini-btn" id="ge-nudge-n" title="Nudge Path North">▲ N</button>
+            <button class="ge-mini-btn" id="ge-nudge-s" title="Nudge Path South">▼ S</button>
+            <button class="ge-mini-btn" id="ge-nudge-e" title="Nudge Path East">▶ E</button>
+            <span class="ge-group-label" style="margin-left:6px;">SHIFT</span>
+            <button class="ge-mini-btn" id="ge-shift-back" title="Shift Ghost Earlier (-0.5s)">-0.5s</button>
+            <button class="ge-mini-btn" id="ge-shift-fwd" title="Shift Ghost Later (+0.5s)">+0.5s</button>
+          </div>
+
+          <div class="ge-group">
+            <span class="ge-group-label">ACTION AT CURSOR</span>
+            <button class="ge-mini-btn" id="ge-act-sneak" title="Toggle Sneak window at current timestamp">SNEAK</button>
+            <button class="ge-mini-btn" id="ge-act-ping" title="Insert or remove Decoy Ping at current timestamp">PING</button>
+            <button class="ge-mini-btn" id="ge-act-holo" title="Insert or remove Hologram Decoy at current timestamp">HOLO</button>
+          </div>
+
+          <div class="ge-group">
+            <button class="bp-btn coop-btn" id="ge-btn-share" style="padding:6px 10px;font-size:11px;" title="Export this ghost as a shareable Co-Op code">SHARE CODE</button>
+            <button class="bp-btn warn" id="ge-btn-reset" style="padding:6px 10px;font-size:11px;">RESET</button>
+            <button class="bp-btn" id="ge-btn-cancel" style="padding:6px 10px;font-size:11px;">CANCEL</button>
+            <button class="bp-btn primary" id="ge-btn-apply" style="padding:6px 14px;font-size:12px;">APPLY &amp; PLAY</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Custom Level Editor Overlay -->
+    <div id="level-editor-overlay" class="hidden">
+      <div style="width:100%;max-width:1180px;display:flex;flex-direction:column;align-items:center;">
+        <div class="bp-panel le-top-bar">
+          <div class="le-brand">
+            <span class="ge-eyebrow" style="margin-right:4px;">FLOOR ARCHITECT</span>
+            <input type="text" id="le-floor-name" class="le-name-input" maxlength="28" value="MY MUSEUM FLOOR" aria-label="Custom Floor Name">
+            <select id="le-floor-size" class="le-size-select" aria-label="Floor Size">
+              <option value="24x18">24 × 18</option>
+              <option value="28x20">28 × 20</option>
+              <option value="32x22">32 × 22</option>
+            </select>
+          </div>
+          <div class="le-top-actions">
+            <button class="bp-btn hub-btn" id="le-btn-publish" title="Upload and share this floor in the Community Hub">PUBLISH TO HUB</button>
+            <button class="bp-btn hub-btn" id="le-btn-hub" title="Browse Community Museum Floors">COMMUNITY HUB</button>
+            <button class="bp-btn accent" id="le-btn-saved">SAVED FLOORS (0)</button>
+            <button class="bp-btn warn" id="le-btn-clear">CLEAR</button>
+            <button class="bp-btn gold" id="le-btn-save">SAVE FLOOR</button>
+            <button class="bp-btn primary" id="le-btn-test">TEST FLOOR</button>
+            <button class="bp-btn" id="le-btn-exit">EXIT</button>
+          </div>
+        </div>
+
+        <div class="bp-panel le-saved-drawer hidden" id="le-saved-drawer">
+          <div class="le-saved-header">
+            <span>SAVED CUSTOM MUSEUM FLOORS</span>
+            <button class="ge-mini-btn" id="le-btn-close-saved">CLOSE</button>
+          </div>
+          <div class="le-saved-list" id="le-saved-list"></div>
+        </div>
+      </div>
+
+      <div class="bp-panel le-dock">
+        <div class="le-palette-row" id="le-palette">
+          <button class="le-tool-btn active" data-tool="wall">WALL</button>
+          <button class="le-tool-btn" data-tool="pillar">PILLAR</button>
+          <button class="le-tool-btn" data-tool="guard">GUARD</button>
+          <button class="le-tool-btn" data-tool="laser">LASER</button>
+          <button class="le-tool-btn" data-tool="camera">CAMERA</button>
+          <button class="le-tool-btn" data-tool="plate">PLATE</button>
+          <button class="le-tool-btn" data-tool="door">DOOR</button>
+          <button class="le-tool-btn" data-tool="terminal">TERMINAL</button>
+          <button class="le-tool-btn" data-tool="spawn">SPAWN</button>
+          <button class="le-tool-btn" data-tool="diamond">DIAMOND</button>
+          <button class="le-tool-btn" data-tool="exit">EXIT</button>
+          <button class="le-tool-btn danger-tool" data-tool="erase">ERASE</button>
+        </div>
+
+        <div class="le-patrol-bar hidden" id="le-patrol-bar">
+          <div class="le-patrol-left">
+            <span class="le-patrol-title" id="le-patrol-label">GUARD #1 PATROL</span>
+            <button class="ge-mini-btn" id="le-patrol-next-guard" title="Cycle Selected Guard">NEXT GUARD</button>
+            <button class="ge-mini-btn" id="le-patrol-draw" title="Click 3D Grid to Append Patrol Waypoints">+ DRAW PATROL</button>
+            <div class="le-wp-list" id="le-wp-list"></div>
+          </div>
+          <div class="le-patrol-actions">
+            <button class="ge-mini-btn" id="le-patrol-reverse" title="Reverse Patrol Waypoint Order">REVERSE</button>
+            <button class="ge-mini-btn" id="le-patrol-clear" title="Clear Custom Patrol Waypoints (Keep Start)" style="border-color:rgba(251,113,133,0.65);color:#fecdd3;">CLEAR ROUTE</button>
+          </div>
+        </div>
+
+        <div class="le-options-row">
+          <div class="le-opts-group">
+            <button class="ge-mini-btn" id="le-opt-rotate" title="Rotate Camera / Door / Laser (R)">ROTATE [R]: S</button>
+            <button class="ge-mini-btn" id="le-opt-laser-mode" title="Toggle Static vs Oscillating Laser">LASER: STATIC</button>
+            <button class="ge-mini-btn" id="le-opt-link" title="Link Lasers / Plates / Doors to Security Group">LINK: NONE</button>
+            <button class="ge-mini-btn" id="le-opt-guard-patrol" title="Guard Patrol Mode or Add Custom Waypoint">GUARD: PATROL H</button>
+          </div>
+          <div class="le-hint" id="le-hint">
+            <b>Click / Drag</b> Paint Walls &nbsp;•&nbsp; <b>Right-Click</b> Erase &nbsp;•&nbsp; <b>R</b> Rotate
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Title / Level Select Overlay -->
+    <div id="title-overlay" class="overlay-screen">
+      <div class="bp-panel title-frame">
+        <div class="title-eyebrow">TIME-LOOP STEALTH CO-OP &nbsp;•&nbsp; 56 FLOORS + GADGETS + COMMUNITY HUB</div>
+        <h1 class="game-title">QUANTUM <span>HEIST</span> 3D</h1>
+        <p class="title-sub">
+          Plan the museum robbery with your past selves &amp; co-op ghosts in the Heist Planning Lobby, deploy high-tech gadgets, or play custom floors in the Community Hub.
+        </p>
+        <div class="title-cta-row">
+          <button class="bp-btn primary" id="btn-start">START HEIST</button>
+          <button class="bp-btn vault-heist" id="btn-vault-heist" title="Infinitely generated procedural Vault Heist with escalating laser puzzles &amp; security grids">VAULT HEIST (ENDLESS)</button>
+          <button class="bp-btn master-btn" id="btn-master-heist" title="Configure Master Heist Challenge Modifiers (Zero Gadgets, 10s Loop, 2x Guard Speed)">MASTER HEIST</button>
+          <button class="bp-btn endless" id="btn-endless">ENDLESS HEIST</button>
+          <button class="bp-btn coop-btn" id="btn-title-coop" title="Open Tactical Co-Op Heist Planning Lobby (Press C)">CO-OP GHOSTS [C]</button>
+          <button class="bp-btn hub-btn" id="btn-community-hub" title="Browse, Rate, Upload &amp; Play Community Museum Floors">COMMUNITY HUB</button>
+          <button class="bp-btn editor-btn" id="btn-level-editor">LEVEL EDITOR</button>
+          <button class="bp-btn gold" id="btn-customize">GEAR &amp; TRAILS</button>
+          <button class="bp-btn accent" id="btn-records">RECORDS</button>
+        </div>
+        <div class="sector-bar" id="title-sector-tabs"></div>
+        <div class="sector-header">
+          <span id="sector-label">SECTOR 01 // <b>ATRIUM WING</b></span>
+          <span id="sector-progress">0/10 CLEARED</span>
+        </div>
+        <div class="level-grid" id="title-level-grid"></div>
+        <div class="lv-diff-bar hidden" id="laser-vault-diff-bar">
+          <div class="lv-diff-header">
+            <span>FLOOR 56 // LASER VAULT DIFFICULTY VARIANT</span>
+            <span class="lv-diff-desc" id="laser-vault-diff-desc">Baseline alternating laser grid, barriers &amp; patrols.</span>
+          </div>
+          <div class="lv-diff-pills" id="laser-vault-diff-pills"></div>
+        </div>
+        <div class="record-strip">
+          <span>HEIST SCORE: <b id="rec-score">0</b></span>
+          <span>CLEARED: <b id="rec-unlocked">0/56</b></span>
+          <span>BEST TOTAL LOOPS: <b id="rec-total">--</b></span>
+          <span>BEST VAULT DEPTH: <b id="rec-vault-depth">DEPTH 0</b></span>
+          <span>BEST ENDLESS: <b id="rec-endless">0 FLOORS</b></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master Thief Loadout / Gear, Outfits & Trails Modal Overlay -->
+    <div id="customize-overlay" class="overlay-screen hidden">
+      <div class="bp-panel customize-frame">
+        <div class="records-header">
+          <div>
+            <div class="title-eyebrow" style="margin-bottom:2px;">THIEF ARMORY &amp; S-RANK REWARDS</div>
+            <h2 class="game-title" style="font-size: clamp(20px, 3.4vw, 30px);">GADGETS, OUTFITS &amp; <span>TRAILS</span></h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end;">
+            <span class="srank-pill" id="cust-srank-pill">S-RANKS EARNED: 0 / 56</span>
+            <button class="bp-btn" id="btn-customize-close">CLOSE</button>
+          </div>
+        </div>
+        <div class="customize-body">
+          <div>
+            <div class="customize-section-title">
+              <span>HIGH-TECH THIEF GADGETS</span>
+              <span style="color:#94a3b8;font-size:10px;">REPLAYED BY GHOSTS • KEYS [1] [2] [3] [4]</span>
+            </div>
+            <div class="cosmetic-grid" id="gadget-grid"></div>
+          </div>
+          <div>
+            <div class="customize-section-title">
+              <span>QUANTUM CLONE GADGETS (PAST GHOSTS)</span>
+              <span style="color:#f472b6;font-size:10px;">AUTO-DEPLOYED BY GHOSTS &amp; KEYS [5] [6]</span>
+            </div>
+            <div class="cosmetic-grid" id="clone-gadget-grid"></div>
+          </div>
+          <div>
+            <div class="customize-section-title">
+              <span>CAMERA HACKER TOOL UPGRADES</span>
+              <span style="color:#10b981;font-size:10px;">TRIGGERS ON LIVE THIEF &amp; GHOST HACK [4]</span>
+            </div>
+            <div class="cosmetic-grid" id="hacker-upgrade-grid"></div>
+          </div>
+          <div>
+            <div class="customize-section-title">
+              <span>MASTER THIEF OUTFITS</span>
+              <span style="color:#94a3b8;font-size:10px;">APPLIES TO THIEF &amp; GHOST TINT</span>
+            </div>
+            <div class="cosmetic-grid" id="outfit-grid"></div>
+          </div>
+          <div>
+            <div class="customize-section-title">
+              <span>CUSTOM NEON TRAIL EFFECTS</span>
+              <span style="color:#94a3b8;font-size:10px;">RENDERED WHILE MOVING</span>
+            </div>
+            <div class="cosmetic-grid" id="trail-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Asynchronous Co-Op Heist Planning Lobby Overlay -->
+    <div id="coop-overlay" class="overlay-screen hidden">
+      <div class="bp-panel coop-frame">
+        <div class="records-header" style="margin-bottom:8px;">
+          <div>
+            <div class="title-eyebrow" style="margin-bottom:2px;color:#f472b6;">ASYNCHRONOUS CO-OP // TACTICAL BRIEFING ROOM</div>
+            <h2 class="game-title" style="font-size: clamp(20px, 3.2vw, 28px);">HEIST PLANNING <span>LOBBY</span></h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <span class="lobby-floor-pill" id="lobby-target-floor">FLOOR 01 // THE FOYER VAULT</span>
+            <button class="bp-btn" id="btn-coop-close">CLOSE</button>
+          </div>
+        </div>
+
+        <div class="lobby-scroll-body">
+          <!-- Top Telemetry Strip: Projected Heist Success Rate + Shared Ghost Run Stats -->
+          <div class="lobby-telemetry-strip">
+            <div class="lobby-success-card">
+              <div class="customize-section-title" style="margin-bottom:0;color:#22d3ee;">
+                <span>PROJECTED HEIST SUCCESS RATE</span>
+                <span class="lobby-success-tier" id="lobby-success-tier" style="color:#34d399;">OPTIMAL SYNC</span>
+              </div>
+              <div class="lobby-success-head">
+                <span class="lobby-success-pct" id="lobby-success-pct">64%</span>
+                <span class="lobby-success-breakdown" id="lobby-success-breakdown">BASE 50% • +12% GEAR</span>
+              </div>
+              <div class="success-meter-bg">
+                <div class="success-meter-fill" id="lobby-success-bar"></div>
+              </div>
+            </div>
+
+            <div class="lobby-kpi-grid" aria-label="Shared Ghost Run Stats">
+              <div class="lobby-kpi-cell">
+                <span class="lobby-kpi-k">DISTANCE COVERED</span>
+                <span class="lobby-kpi-v" id="lobby-kpi-distance">0.0m</span>
+                <span class="lobby-kpi-sub">COMBINED PATH</span>
+              </div>
+              <div class="lobby-kpi-cell">
+                <span class="lobby-kpi-k">GADGETS USED</span>
+                <span class="lobby-kpi-v" id="lobby-kpi-gadgets">0</span>
+                <span class="lobby-kpi-sub" id="lobby-kpi-gadgets-sub">STAGED ACTIONS</span>
+              </div>
+              <div class="lobby-kpi-cell">
+                <span class="lobby-kpi-k">STEALTH RATING</span>
+                <span class="lobby-kpi-v" id="lobby-kpi-stealth">--</span>
+                <span class="lobby-kpi-sub" id="lobby-kpi-stealth-sub">AVG GRADE</span>
+              </div>
+              <div class="lobby-kpi-cell">
+                <span class="lobby-kpi-k">LOOP EFFICIENCY</span>
+                <span class="lobby-kpi-v" id="lobby-kpi-efficiency">--</span>
+                <span class="lobby-kpi-sub">20.0s UTILIZATION</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Team Ghost Timelines (Visual 20-Second Loop Bars) -->
+          <div class="lobby-timeline-panel">
+            <div class="customize-section-title" style="margin-bottom:0;color:#fbbf24;">
+              <span>TEAM GHOST TIMELINES // 20.0s LOOP SYNC</span>
+              <div class="timeline-legend">
+                <span class="timeline-legend-item"><span class="timeline-dot" style="background:#22d3ee;"></span>EMP</span>
+                <span class="timeline-legend-item"><span class="timeline-dot" style="background:#c084fc;"></span>SMOKE</span>
+                <span class="timeline-legend-item"><span class="timeline-dot" style="background:#fbbf24;"></span>CUT</span>
+                <span class="timeline-legend-item"><span class="timeline-dot" style="background:#a78bfa;"></span>HOLO</span>
+                <span class="timeline-legend-item"><span class="timeline-dot" style="background:#38bdf8;"></span>PING</span>
+                <span class="timeline-legend-item"><span class="timeline-dot" style="background:rgba(251,191,36,0.85);"></span>SNEAK</span>
+              </div>
+            </div>
+            <div class="timeline-ruler">
+              <span>AGENT</span>
+              <div class="timeline-ruler-ticks">
+                <span>0s</span>
+                <span>5s</span>
+                <span>10s</span>
+                <span>15s</span>
+                <span>20s</span>
+              </div>
+              <span style="text-align:right;">ACTIVE</span>
+            </div>
+            <div class="timeline-rows" id="lobby-timelines-list"></div>
+          </div>
+
+          <!-- Two-Column Tactical Body -->
+          <div class="lobby-grid">
+            <!-- Left Column: Equipped Gadgets & Staged Ghost Runs -->
+            <div class="lobby-col">
+              <div class="coop-card">
+                <div class="customize-section-title" style="margin-bottom:0;color:#22d3ee;">
+                  <span>EQUIPPED GADGETS</span>
+                  <span style="color:#94a3b8;font-size:10px;">CLICK TO TOGGLE • PAIRS WITH ALLIES</span>
+                </div>
+                <div class="lobby-gadget-pills" id="lobby-live-gadgets"></div>
+              </div>
+
+              <div class="coop-card" style="flex:1;">
+                <div class="customize-section-title" style="margin-bottom:0;color:#fbbf24;">
+                  <span>SHARED GHOST RUNS &amp; TELEMETRY</span>
+                  <span id="coop-slot-count" style="color:#94a3b8;font-size:10px;">0 / 2 CO-OP ACTIVE</span>
+                </div>
+                <div id="coop-active-list" style="display:flex;flex-direction:column;gap:8px;"></div>
+                <div class="coop-row" style="margin-top:2px;">
+                  <button class="ge-mini-btn active" id="btn-coop-load-preset" title="Stage a floor-aware tactical co-op ghost to test timelines &amp; synergies immediately">+ LOAD TACTICAL ALLY</button>
+                  <span style="font-size:10.5px;color:#94a3b8;">Inspect distance, gadgets, stealth rating &amp; loop efficiency</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Column: Loadout Synergies + Local Recorder + Code Exchange -->
+            <div class="lobby-col">
+              <div class="coop-card">
+                <div class="customize-section-title" style="margin-bottom:0;color:#34d399;">
+                  <span>LOADOUT SYNERGIES</span>
+                  <span id="lobby-synergy-count" style="color:#6ee7b7;font-size:10px;">0 ACTIVE</span>
+                </div>
+                <div class="synergy-list" id="lobby-synergy-list"></div>
+              </div>
+
+              <div class="coop-card">
+                <div class="customize-section-title" style="margin-bottom:0;color:#f472b6;">
+                  <span>PASS-AND-PLAY CO-OP RECORDER</span>
+                  <span style="color:#94a3b8;font-size:10px;">20s LOCAL ALLY RUN</span>
+                </div>
+                <div class="coop-row">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <span style="font-size:10.5px;color:#94a3b8;font-weight:700;">CALLSIGN:</span>
+                    <input type="text" id="coop-callsign-input" class="le-name-input" style="width:128px;" maxlength="12" value="ALLY 1" aria-label="Co-Op Ally Callsign">
+                  </div>
+                  <button class="bp-btn coop-btn" id="btn-coop-record" style="padding:7px 11px;font-size:11.5px;">RECORD ALLY RUN</button>
+                </div>
+              </div>
+
+              <div class="coop-card">
+                <div class="customize-section-title" style="margin-bottom:0;">
+                  <span>GHOST CODE EXCHANGE</span>
+                  <span style="color:#94a3b8;font-size:10px;">IMPORT / EXPORT QH1:</span>
+                </div>
+                <textarea id="coop-import-input" class="coop-textarea" placeholder="Paste a friend's QH1:... Ghost Path code here..."></textarea>
+                <div class="coop-row" style="justify-content:space-between;">
+                  <span style="font-size:10.5px;color:#94a3b8;">Shareable 60Hz ghost telemetry</span>
+                  <button class="bp-btn primary" id="btn-coop-import" style="padding:6px 11px;font-size:11.5px;">IMPORT CODE</button>
+                </div>
+                <div id="coop-export-list" style="display:flex;flex-direction:column;gap:5px;"></div>
+                <textarea id="coop-export-output" class="coop-textarea hidden" readonly aria-label="Exported Ghost Code"></textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-footer">
+          <div style="font-size:11.5px;color:#94a3b8;" id="lobby-footer-summary">
+            Active synergies apply automatically when the heist launches.
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="bp-btn primary" id="btn-lobby-launch">LAUNCH CO-OP HEIST</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Community Level Browser & Sharing Hub Overlay -->
+    <div id="community-overlay" class="overlay-screen hidden">
+      <div class="bp-panel community-frame">
+        <div class="records-header" style="margin-bottom:8px;">
+          <div>
+            <div class="title-eyebrow" style="margin-bottom:2px;color:#22d3ee;">CREATOR NETWORK // CUSTOM MUSEUM FLOORS</div>
+            <h2 class="game-title" style="font-size: clamp(20px, 3.2vw, 28px);">COMMUNITY <span>HUB</span></h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="bp-btn hub-btn" id="btn-comm-toggle-upload" style="padding:7px 11px;font-size:11.5px;">+ UPLOAD EDITOR FLOOR</button>
+            <button class="bp-btn editor-btn" id="btn-comm-open-editor" style="padding:7px 11px;font-size:11.5px;">LEVEL EDITOR</button>
+            <button class="bp-btn accent" id="btn-comm-toggle-import" style="padding:7px 11px;font-size:11.5px;">IMPORT CODE</button>
+            <button class="bp-btn" id="btn-comm-close">CLOSE</button>
+          </div>
+        </div>
+
+        <!-- Hub Telemetry Strip -->
+        <div class="comm-stats-strip">
+          <span class="comm-stat-pill">FLOORS: <b id="comm-stat-floors">6</b></span>
+          <span class="comm-stat-pill">TOTAL PLAYS: <b id="comm-stat-plays">0</b></span>
+          <span class="comm-stat-pill">MY UPLOADS: <b id="comm-stat-uploads">0</b></span>
+        </div>
+
+        <!-- Inline Upload Drawer -->
+        <div class="comm-drawer hidden" id="comm-upload-drawer">
+          <div class="customize-section-title" style="margin-bottom:0;color:#22d3ee;">
+            <span>PUBLISH CURRENT LEVEL EDITOR FLOOR</span>
+            <span id="comm-upload-preview-name" style="color:#fde68a;font-size:10px;">MY MUSEUM FLOOR</span>
+          </div>
+          <div class="coop-row">
+            <input type="text" id="comm-upload-author" class="comm-input" maxlength="16" value="AGENT_01" placeholder="Creator Callsign" aria-label="Creator Callsign" style="width:150px;">
+            <input type="text" id="comm-upload-desc" class="comm-input" maxlength="110" placeholder="Short tactical description for players..." aria-label="Floor Description" style="flex:1;min-width:220px;">
+            <button class="bp-btn primary" id="btn-comm-publish-confirm" style="padding:7px 12px;font-size:11.5px;">PUBLISH &amp; COPY CODE</button>
+          </div>
+        </div>
+
+        <!-- Inline Import / Share Code Drawer -->
+        <div class="comm-drawer hidden" id="comm-import-drawer">
+          <div class="customize-section-title" style="margin-bottom:0;color:#a78bfa;">
+            <span>SHAREABLE FLOOR CODE (QHF1:...)</span>
+            <button class="ge-mini-btn" id="btn-comm-close-import">HIDE</button>
+          </div>
+          <textarea id="comm-code-textarea" class="coop-textarea" placeholder="Paste a QHF1:... Museum Floor code here to import and play..."></textarea>
+          <div class="coop-row" style="justify-content:flex-end;">
+            <button class="bp-btn primary" id="btn-comm-import-confirm" style="padding:6px 12px;font-size:11.5px;">IMPORT &amp; ADD TO HUB</button>
+          </div>
+        </div>
+
+        <div class="comm-toolbar">
+          <div class="comm-search-group">
+            <input type="text" id="comm-search-input" class="comm-input" placeholder="Search floors or authors..." aria-label="Search community floors">
+            <select id="comm-diff-select" class="le-size-select" aria-label="Filter by difficulty">
+              <option value="all">DIFFICULTY: ALL</option>
+              <option value="easy">TIER 1–2 (CASUAL)</option>
+              <option value="medium">TIER 3 (TACTICAL)</option>
+              <option value="hard">TIER 4–5 (MASTER)</option>
+            </select>
+            <select id="comm-sort-select" class="le-size-select" aria-label="Sort community floors">
+              <option value="rating">SORT: TOP RATED</option>
+              <option value="upvotes">SORT: MOST UPVOTED</option>
+              <option value="plays">SORT: MOST PLAYED</option>
+              <option value="newest">SORT: NEWEST</option>
+              <option value="difficulty">SORT: DIFFICULTY</option>
+            </select>
+          </div>
+          <span id="comm-count-label" style="font-family:'SpaceMono',monospace;font-size:11px;color:#94a3b8;">6 FLOORS</span>
+        </div>
+
+        <div class="comm-tag-bar" id="comm-tag-bar"></div>
+        <div class="comm-grid" id="comm-grid"></div>
+      </div>
+    </div>
+
+    <!-- Heist Records Modal Overlay -->
+    <div id="records-overlay" class="overlay-screen hidden">
+      <div class="bp-panel records-frame">
+        <div class="records-header">
+          <div>
+            <div class="title-eyebrow" style="margin-bottom:2px;">ARCHIVE TELEMETRY</div>
+            <h2 class="game-title" style="font-size: clamp(22px, 3.6vw, 32px);">HEIST <span>RECORDS</span></h2>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+            <button class="bp-btn master-btn" id="btn-records-master-lb" title="View Master Heist Challenge Global Leaderboard">MASTER LEADERBOARD</button>
+            <button class="bp-btn" id="btn-records-close">CLOSE</button>
+          </div>
+        </div>
+        <div class="records-summary">
+          <div class="stat-box">
+            <div class="stat-label">FLOORS CLEARED</div>
+            <div class="stat-val" id="rec-sum-cleared">0/55</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">TOTAL LOOPS</div>
+            <div class="stat-val" id="rec-sum-loops">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">S-RANKS</div>
+            <div class="stat-val" id="rec-sum-sranks" style="color:#fbbf24;">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">AVG CLEAR TIME</div>
+            <div class="stat-val" id="rec-sum-time">--</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">BEST ENDLESS</div>
+            <div class="stat-val" id="rec-sum-endless" style="color:#34d399;">0</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">BEST VAULT DEPTH</div>
+            <div class="stat-val" id="rec-sum-vault-depth" style="color:#fb923c;">0</div>
+          </div>
+        </div>
+        <div class="sector-bar" id="records-sector-tabs"></div>
+        <div class="records-list" id="records-list"></div>
+      </div>
+    </div>
+
+    <!-- Master Heist Challenge Mode Modal Overlay -->
+    <div id="master-overlay" class="overlay-screen hidden">
+      <div class="bp-panel master-frame">
+        <div class="records-header" style="margin-bottom:8px;">
+          <div>
+            <div class="title-eyebrow" style="margin-bottom:2px;color:#fb7185;">EXPERT PROTOCOL // STRICT MODIFIER RULES</div>
+            <h2 class="game-title" style="font-size: clamp(22px, 3.6vw, 30px);">MASTER <span>HEIST</span> CHALLENGE</h2>
+          </div>
+          <button class="bp-btn" id="btn-master-close">CLOSE</button>
+        </div>
+
+        <div class="master-tabs">
+          <button class="master-tab-btn active" id="master-tab-btn-setup">CHALLENGE SETUP</button>
+          <button class="master-tab-btn" id="master-tab-btn-lb">GLOBAL LEADERBOARD</button>
+        </div>
+
+        <!-- Tab 1: Challenge Setup -->
+        <div id="master-tab-setup">
+          <p class="title-sub" style="margin:0 0 10px;text-align:left;">
+            Activate strict challenge rules individually or pick a preset below. Clear museum floors under Master conditions to earn a dedicated <b>Master Rank</b> and climb the Global Leaderboard.
+          </p>
+
+          <div class="customize-section-title" style="margin-bottom:4px;color:#fbbf24;">
+            <span>QUICK PRESETS</span>
+            <span style="color:#94a3b8;font-size:10px;">CLICK TO APPLY RULE SET</span>
+          </div>
+          <div class="master-preset-row">
+            <button class="master-preset-btn" id="master-preset-purist" data-preset="purist">PURIST (NO GADGETS)</button>
+            <button class="master-preset-btn" id="master-preset-chrono" data-preset="chrono_blitz">CHRONO BLITZ (10s LOOP)</button>
+            <button class="master-preset-btn" id="master-preset-apex" data-preset="apex_patrol">APEX PATROL (2× GUARDS)</button>
+            <button class="master-preset-btn" id="master-preset-iron" data-preset="iron_master">★ IRON MASTER (ALL 3 • 3.0×)</button>
+          </div>
+
+          <div class="customize-section-title" style="margin-bottom:6px;color:#fb7185;">
+            <span>MODIFIER RULES</span>
+            <span style="color:#94a3b8;font-size:10px;">TOGGLE ANY COMBINATION</span>
+          </div>
+          <div class="master-mod-grid">
+            <button class="master-mod-card" id="master-mod-zero-gadgets" data-mod="zeroGadgets">
+              <div class="master-mod-head">
+                <span class="master-mod-name">ZERO GADGETS</span>
+                <span class="master-mod-mult">+0.35×</span>
+              </div>
+              <div class="master-mod-desc">
+                Locks Hologram Decoy, EMP Sticky Mine, Decoy Smoke Bomb, and Glass-Cutter Laser. Pure stealth &amp; timing only.
+              </div>
+              <div class="master-mod-state" id="master-state-zero-gadgets">OFF</div>
+            </button>
+
+            <button class="master-mod-card" id="master-mod-tight-loop" data-mod="tightLoop">
+              <div class="master-mod-head">
+                <span class="master-mod-name">TIGHT 10s LOOP</span>
+                <span class="master-mod-mult">+0.50×</span>
+              </div>
+              <div class="master-mod-desc">
+                Cuts every time loop in half from 20.0s down to 10.0s. Ghosts &amp; Playback Editor sync to the 10-second clock.
+              </div>
+              <div class="master-mod-state" id="master-state-tight-loop">OFF</div>
+            </button>
+
+            <button class="master-mod-card" id="master-mod-double-guard" data-mod="doubleGuardSpeed">
+              <div class="master-mod-head">
+                <span class="master-mod-name">2× GUARD SPEED</span>
+                <span class="master-mod-mult">+0.50×</span>
+              </div>
+              <div class="master-mod-desc">
+                Doubles guard patrol velocity, alert turn rate, and security camera sweep speed across the entire floor.
+              </div>
+              <div class="master-mod-state" id="master-state-double-guard">OFF</div>
+            </button>
+          </div>
+
+          <div class="master-summary-bar">
+            <div class="master-summary-metric">
+              <span class="master-summary-k">SCORE MULTIPLIER</span>
+              <span class="master-summary-v" id="master-mult-val">1.00×</span>
+            </div>
+            <div class="master-summary-metric">
+              <span class="master-summary-k">MASTERY TIER</span>
+              <span class="master-summary-v" id="master-tier-val" style="color:#94a3b8;">STANDARD</span>
+            </div>
+            <div class="master-summary-metric">
+              <span class="master-summary-k">TARGET FLOOR</span>
+              <select id="master-floor-select" class="le-size-select" aria-label="Target Floor for Master Heist" style="max-width:220px;"></select>
+            </div>
+            <div class="master-summary-metric">
+              <span class="master-summary-k">MASTER CLEARS</span>
+              <span class="master-summary-v" id="master-clears-val" style="color:#fda4af;">0/55</span>
+            </div>
+          </div>
+
+          <div class="title-cta-row" style="margin-bottom:0;justify-content:flex-end;">
+            <button class="bp-btn" id="btn-master-standard">STANDARD MODE</button>
+            <button class="bp-btn master-btn armed" id="btn-master-launch">LAUNCH MASTER HEIST</button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Master Heist Global Leaderboard -->
+        <div id="master-tab-leaderboard" class="hidden">
+          <div class="mlb-toolbar">
+            <div class="mlb-controls">
+              <select id="mlb-floor-filter" class="le-size-select" aria-label="Filter Leaderboard by Floor" style="max-width:190px;">
+                <option value="all">ALL FLOORS</option>
+              </select>
+              <select id="mlb-sort-select" class="le-size-select" aria-label="Sort Leaderboard">
+                <option value="efficiency_time">RANK: GHOST EFFICIENCY + TIME</option>
+                <option value="fastest_time">RANK: FASTEST CLEAR TIME</option>
+                <option value="top_score">RANK: HIGHEST SCORE</option>
+              </select>
+            </div>
+            <div class="mlb-callsign-wrap">
+              <span>CALLSIGN:</span>
+              <input type="text" id="mlb-callsign-input" class="mlb-callsign-input" maxlength="14" value="PHANTOM_01" aria-label="Arcade Callsign">
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+            <span class="mlb-best-pill" id="mlb-player-best-pill">YOUR BEST: NO MASTER CLEARS YET — COMPLETE A MASTER HEIST TO RANK!</span>
+            <span style="font-family:'SpaceMono',monospace;font-size:10px;color:#94a3b8;">RANKED BY FEWEST GHOSTS → FASTEST TIME</span>
+          </div>
+
+          <div class="mlb-head-row">
+            <span>RANK</span>
+            <span>AGENT</span>
+            <span class="mlb-col-floor">FLOOR</span>
+            <span>GHOSTS</span>
+            <span>TIME</span>
+            <span class="mlb-col-mods">MODIFIERS</span>
+            <span style="text-align:right;">MULT</span>
+          </div>
+          <div class="mlb-list" id="mlb-list"></div>
+
+          <div class="title-cta-row" style="margin-bottom:0;justify-content:space-between;">
+            <button class="bp-btn" id="btn-mlb-back-setup">← CONFIGURE MODIFIERS</button>
+            <button class="bp-btn master-btn armed" id="btn-mlb-quick-launch">LAUNCH MASTER HEIST</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Level Complete Overlay -->
+    <div id="victory-overlay" class="overlay-screen hidden">
+      <div class="bp-panel title-frame">
+        <div class="title-eyebrow" id="vic-eyebrow">EXTRACTION COMPLETE</div>
+        <h2 class="game-title" style="font-size: clamp(26px, 4.2vw, 40px);" id="vic-title">VAULT CLEARED</h2>
+        <div class="new-best-banner hidden" id="vic-new-best">NEW PERSONAL BEST</div>
+        <div class="vic-master-banner hidden" id="vic-master-banner">
+          <div class="vic-master-title" id="vic-master-title">MASTER HEIST CLEARED • 3.00× SCORE</div>
+          <div class="vic-master-mods" id="vic-master-mods"></div>
+        </div>
+        <div class="victory-stats">
+          <div class="stat-box">
+            <div class="stat-label">LOOPS USED</div>
+            <div class="stat-val" id="vic-loops">2</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">PAR TARGET</div>
+            <div class="stat-val" id="vic-par">2</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">CLEAR TIME</div>
+            <div class="stat-val" id="vic-time">12.4s</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label" id="vic-rank-label">RANK</div>
+            <div class="stat-val" id="vic-rank" style="color:#fbbf24;">S</div>
+          </div>
+        </div>
+        <p class="title-sub" id="vic-msg" style="margin: 0 0 16px;">
+          Perfect synchronization across all timelines.
+        </p>
+        <div class="title-cta-row" style="margin-bottom: 0;">
+          <button class="bp-btn" id="btn-vic-replay">REPLAY</button>
+          <button class="bp-btn editor-btn hidden" id="btn-vic-editor">BACK TO EDITOR</button>
+          <button class="bp-btn hub-btn hidden" id="btn-vic-hub">COMMUNITY HUB</button>
+          <button class="bp-btn gold" id="btn-vic-customize">GEAR &amp; OUTFITS</button>
+          <button class="bp-btn primary" id="btn-vic-next">NEXT FLOOR</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/bundle.js"></script>
+</body>
+</html>
