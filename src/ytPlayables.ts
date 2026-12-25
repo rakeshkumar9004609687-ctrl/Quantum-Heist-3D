@@ -237,7 +237,7 @@ export async function initPlayablesCloudStore(): Promise<PlayablesCloudEnvelope 
       return null;
     }
     try {
-      const timeout = new Promise<string>((resolve) => setTimeout(() => resolve(''), 2500));
+      const timeout = new Promise<string>((resolve) => setTimeout(() => resolve(''), 1200));
       const raw = await Promise.race([sdk.game.loadData(), timeout]);
       const parsed = parseCloudPayload(raw);
       if (parsed) {

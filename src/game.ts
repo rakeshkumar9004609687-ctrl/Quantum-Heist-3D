@@ -819,7 +819,7 @@ export class QuantumHeistGame {
       Math.max(1, Math.floor(h * targetDpr)),
       {
         type: THREE.HalfFloatType,
-        samples: 4,
+        samples: 2,
       }
     );
     this.composer = new EffectComposer(this.renderer, renderTarget);
@@ -1448,27 +1448,32 @@ export class QuantumHeistGame {
   }
 
   public async init(): Promise<void> {
-    // Render an initial frame immediately and notify YouTube that first frame is showing
-    this.render();
     notifyFirstFrameReady();
 
     const texLoader = new THREE.TextureLoader();
     const maxAniso = Math.min(16, this.renderer.capabilities.getMaxAnisotropy());
     const loadTex = (url: string, isColor: boolean, rx: number, ry: number): Promise<THREE.Texture> =>
       new Promise((resolve) => {
-        texLoader.load(url, (tex) => {
-          tex.wrapS = THREE.RepeatWrapping;
-          tex.wrapT = THREE.RepeatWrapping;
-          tex.repeat.set(rx, ry);
-          tex.anisotropy = maxAniso;
-          tex.generateMipmaps = true;
-          tex.minFilter = THREE.LinearMipmapLinearFilter;
-          if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
-          resolve(tex);
-        });
+        texLoader.load(
+          url,
+          (tex) => {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            tex.repeat.set(rx, ry);
+            tex.anisotropy = maxAniso;
+            tex.generateMipmaps = true;
+            tex.minFilter = THREE.LinearMipmapLinearFilter;
+            if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+            resolve(tex);
+          },
+          undefined,
+          () => {
+            resolve(new THREE.Texture());
+          }
+        );
       });
 
-    await initPlayablesCloudStore();
+    const cloudPromise = initPlayablesCloudStore();
 
     const [
       models,
@@ -1490,10 +1495,10 @@ export class QuantumHeistGame {
       loadTex('assets/textures/wall_albedo.webp', true, 2, 1),
       loadTex('assets/textures/wall_normal.webp', false, 2, 1),
       loadTex('assets/textures/wall_roughness.webp', false, 2, 1),
-      loadSaveData(LEVELS.length - 1),
-      loadCustomLevels(),
-      loadCommunityState(),
-      loadMasterLeaderboard(),
+      cloudPromise.then(() => loadSaveData(LEVELS.length - 1)),
+      cloudPromise.then(() => loadCustomLevels()),
+      cloudPromise.then(() => loadCommunityState()),
+      cloudPromise.then(() => loadMasterLeaderboard()),
       initPlayablesLanguage(),
     ]);
 
@@ -1519,13 +1524,6 @@ export class QuantumHeistGame {
     if (loadingOverlay) {
       loadingOverlay.classList.add('hidden');
     }
-    this.render();
-    notifyGameReady();
-
-    const initialScore = computeHeistScore(this.save, LEVELS);
-    if (initialScore > 0) {
-      void sendPlayablesScore(initialScore);
-    }
 
     this.tickFn = (now: number) => {
       if (this.systemPaused || this.adInProgress) {
@@ -1539,18 +1537,23 @@ export class QuantumHeistGame {
       this.render();
     };
     this.startRenderLoop();
+    notifyGameReady();
+
+    const initialScore = computeHeistScore(this.save, LEVELS);
+    if (initialScore > 0) {
+      void sendPlayablesScore(initialScore);
+    }
   }
 
   private computeTargetDpr(quality: GraphicsQuality): number {
     const isCoarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
     const nativeDpr = window.devicePixelRatio || 1;
     if (quality === 'ultra') {
-      // Crisp supersampling up to 2.5x on desktop (minimum 1.5x for razor-sharp edges), capped safely at 2.0x on phones
       return isCoarsePointer
-        ? Math.min(nativeDpr, 2.0)
-        : Math.min(Math.max(nativeDpr, 1.5), 2.5);
+        ? Math.min(nativeDpr, 1.5)
+        : Math.min(nativeDpr, 1.75);
     }
-    return Math.min(nativeDpr, 1.5);
+    return Math.min(nativeDpr, 1.25);
   }
 
   public applyGraphicsQuality(quality: GraphicsQuality, announce = false): void {
@@ -1570,7 +1573,7 @@ export class QuantumHeistGame {
     this.composer.setSize(w, h);
 
     // Update MSAA sample count on composer render targets when changed
-    const desiredSamples = isUltra ? (isCoarse ? 2 : 4) : 2;
+    const desiredSamples = 2;
     if (this.composer.renderTarget1.samples !== desiredSamples) {
       this.composer.renderTarget1.samples = desiredSamples;
       this.composer.renderTarget1.dispose();
@@ -1578,10 +1581,9 @@ export class QuantumHeistGame {
       this.composer.renderTarget2.dispose();
     }
 
-    // 2. Shadow map resolution (4096x4096 in Ultra if supported, 2048x2048 in High)
+    // 2. Shadow map resolution (2048x2048 for crisp shadows and fast GPU boot)
     if (this.dirLight) {
-      const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
-      const desiredShadowRes = isUltra && !isCoarse && maxTex >= 4096 ? 4096 : 2048;
+      const desiredShadowRes = 2048;
       if (this.dirLight.shadow.mapSize.x !== desiredShadowRes) {
         this.dirLight.shadow.mapSize.set(desiredShadowRes, desiredShadowRes);
         if (this.dirLight.shadow.map) {
@@ -1638,8 +1640,7 @@ export class QuantumHeistGame {
     this.dirLight.position.set(11, 25, 11);
     this.dirLight.castShadow = true;
     const isCoarse = window.matchMedia?.('(pointer: coarse)').matches ?? false;
-    const maxTex = this.renderer.capabilities.maxTextureSize || 2048;
-    const shadowRes = !isCoarse && maxTex >= 4096 ? 4096 : 2048;
+    const shadowRes = 2048;
     this.dirLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.dirLight.shadow.camera.near = 2;
     this.dirLight.shadow.camera.far = 68;

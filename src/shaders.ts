@@ -559,7 +559,7 @@ export function createBrushedMetalMicroMaps(maxAnisotropy = 8): {
   normalMap: THREE.CanvasTexture;
   roughnessMap: THREE.CanvasTexture;
 } {
-  const size = 512;
+  const size = 256;
   const rCanvas = document.createElement('canvas');
   rCanvas.width = size;
   rCanvas.height = size;
