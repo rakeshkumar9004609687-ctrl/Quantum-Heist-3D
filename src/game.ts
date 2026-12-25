@@ -774,6 +774,7 @@ export class QuantumHeistGame {
 
   private resizeHandler: () => void;
   private rafId = 0;
+  private tickFn: ((now: number) => void) | null = null;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -1334,8 +1335,22 @@ export class QuantumHeistGame {
     this.ui.updateJoystick(false, 0, 0, 0, 0);
   }
 
+  private stopRenderLoop(): void {
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
+
+  private startRenderLoop(): void {
+    if (!this.tickFn || this.rafId || this.systemPaused || this.adInProgress) return;
+    this.timer.reset();
+    this.rafId = requestAnimationFrame(this.tickFn);
+  }
+
   private handleSystemPause(): void {
     this.systemPaused = true;
+    this.stopRenderLoop();
     this.audio.setSystemPaused(true);
     this.clearActiveInputs();
     void persistSaveData(this.save, true);
@@ -1349,7 +1364,7 @@ export class QuantumHeistGame {
     }
     this.ui.setMutedLabel(this.audio.isMuted());
     this.clearActiveInputs();
-    this.timer.reset();
+    this.startRenderLoop();
   }
 
   private async handleNextLevelWithAd(): Promise<void> {
@@ -1357,6 +1372,7 @@ export class QuantumHeistGame {
     await maybeShowInterstitialAd(
       () => {
         this.adInProgress = true;
+        this.stopRenderLoop();
         this.audio.setSystemPaused(true);
         this.clearActiveInputs();
       },
@@ -1364,8 +1380,8 @@ export class QuantumHeistGame {
         this.adInProgress = false;
         if (!this.systemPaused) {
           this.audio.setSystemPaused(false);
+          this.startRenderLoop();
         }
-        this.timer.reset();
       }
     );
     if (this.isCustomLevelMode) {
@@ -1390,10 +1406,11 @@ export class QuantumHeistGame {
     ) {
       return;
     }
-    this.adInProgress = true;
     const earned = await requestRewardedAd(
       REWARD_ID_GADGET_RECHARGE,
       () => {
+        this.adInProgress = true;
+        this.stopRenderLoop();
         this.audio.setSystemPaused(true);
         this.clearActiveInputs();
       },
@@ -1401,8 +1418,8 @@ export class QuantumHeistGame {
         this.adInProgress = false;
         if (!this.systemPaused) {
           this.audio.setSystemPaused(false);
+          this.startRenderLoop();
         }
-        this.timer.reset();
       }
     );
 
@@ -1467,12 +1484,12 @@ export class QuantumHeistGame {
       loadedMasterLb,
     ] = await Promise.all([
       loadAllModels(this.brushedMetalMaps),
-      loadTex('assets/textures/floor_albedo.png', true, 7, 5),
-      loadTex('assets/textures/floor_normal.png', false, 7, 5),
-      loadTex('assets/textures/floor_roughness.png', false, 7, 5),
-      loadTex('assets/textures/wall_albedo.png', true, 2, 1),
-      loadTex('assets/textures/wall_normal.png', false, 2, 1),
-      loadTex('assets/textures/wall_roughness.png', false, 2, 1),
+      loadTex('assets/textures/floor_albedo.webp', true, 7, 5),
+      loadTex('assets/textures/floor_normal.webp', false, 7, 5),
+      loadTex('assets/textures/floor_roughness.webp', false, 7, 5),
+      loadTex('assets/textures/wall_albedo.webp', true, 2, 1),
+      loadTex('assets/textures/wall_normal.webp', false, 2, 1),
+      loadTex('assets/textures/wall_roughness.webp', false, 2, 1),
       loadSaveData(LEVELS.length - 1),
       loadCustomLevels(),
       loadCommunityState(),
@@ -1498,21 +1515,30 @@ export class QuantumHeistGame {
 
     this.registerWindowHandle();
     this.enterTitleScreen();
+    const loadingOverlay = document.getElementById('loading-overlay');
+    if (loadingOverlay) {
+      loadingOverlay.classList.add('hidden');
+    }
     this.render();
     notifyGameReady();
 
-    this.timer.reset();
-    const tick = (now: number) => {
-      this.rafId = requestAnimationFrame(tick);
-      this.timer.update(now);
+    const initialScore = computeHeistScore(this.save, LEVELS);
+    if (initialScore > 0) {
+      void sendPlayablesScore(initialScore);
+    }
+
+    this.tickFn = (now: number) => {
       if (this.systemPaused || this.adInProgress) {
+        this.rafId = 0;
         return;
       }
+      this.rafId = requestAnimationFrame(this.tickFn!);
+      this.timer.update(now);
       const dt = Math.min(this.timer.getDelta(), 0.05);
       this.update(dt);
       this.render();
     };
-    this.rafId = requestAnimationFrame(tick);
+    this.startRenderLoop();
   }
 
   private computeTargetDpr(quality: GraphicsQuality): number {
